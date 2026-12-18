@@ -1,0 +1,178 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Dashboard affiliator baru: /dashboard (halaman) dan /dashboard/data (JSON).
+ *
+ * Definisi angka sengaja sama dengan DataController::affiliatorPerformanceOverview
+ * (yang dipakai /home) supaya angkanya tidak berbeda antar halaman:
+ *  - user baru   : users.referenced_by = kode, created_at di periode, premium_until kosong
+ *  - ikut tryout : users.referenced_by = kode, last_tryout_at di periode, premium_until kosong
+ *  - beli premium: baris affiliate_commissions (source_id = kode) dengan paid_at di periode
+ *  - poin        : user baru + tryout x 3 + premium x 30
+ * Bedanya, filter tanggal memakai rentang (>= awal, < akhir + 1 hari), bukan DATE(kolom),
+ * supaya indeks terpakai.
+ */
+class AffiliatorDashboardController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    public function index()
+    {
+        // Partner punya overview sendiri.
+        if (auth()->user()->role == 'partner') {
+            return redirect()->route('home');
+        }
+
+        $periods = DB::table('affiliate_time_dimensions')
+            ->where('start_date', '<', Carbon::now())
+            ->orderBy('start_date', 'desc')
+            ->get(['id', 'nama_periode', 'start_date', 'end_date']);
+
+        $code = auth()->user()->referral_code;
+
+        return view('page.dashboard.affiliator', [
+            'periods' => $periods,
+            'landingUrl' => 'https://bio.jagotes.id/u/' . $code . '/cpns',
+            'biolinkUrl' => 'https://bio.jagotes.id/u/' . $code,
+            'name' => auth()->user()->name,
+        ]);
+    }
+
+    public function data(Request $request)
+    {
+        if (auth()->user()->role == 'partner') {
+            abort(403);
+        }
+
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+        ]);
+
+        $code = auth()->user()->referral_code;
+        $start = Carbon::parse($request->start_date)->startOfDay();
+        $end = Carbon::parse($request->end_date)->startOfDay()->addDay(); // eksklusif
+
+        // Periode pembanding: rentang yang sama panjangnya, tepat sebelum periode ini.
+        $days = max(1, $start->diffInDays($end));
+        $prevStart = $start->copy()->subDays($days);
+        $prevEnd = $start->copy();
+
+        $current = $this->metrics($code, $start, $end);
+        $previous = $this->metrics($code, $prevStart, $prevEnd);
+
+        return response()->json([
+            'current' => $current,
+            'previous' => $previous,
+            'funnel' => $this->funnel($code, $start, $end, $current),
+            'saldo' => [
+                'tersedia' => app(DataController::class)->getRemainingSaldo(),
+                'pending' => app(DataController::class)->getPendingSaldo(),
+            ],
+            'transaksi' => $this->recentTransactions($code),
+        ]);
+    }
+
+    /** Angka performa satu periode [start, end). */
+    public function metrics(string $code, Carbon $start, Carbon $end): array
+    {
+        $newUsers = DB::table('users')
+            ->where('referenced_by', $code)
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
+            ->whereNull('premium_until')
+            ->count();
+
+        $tryout = DB::table('users')
+            ->where('referenced_by', $code)
+            ->where('last_tryout_at', '>=', $start)->where('last_tryout_at', '<', $end)
+            ->whereNull('premium_until')
+            ->count();
+
+        $commissions = DB::table('affiliate_commissions')
+            ->where('source_id', $code)
+            ->where('paid_at', '>=', $start)->where('paid_at', '<', $end);
+
+        $premium = (clone $commissions)->count();
+        $revenue = (float) (clone $commissions)->sum('revenue');
+
+        $points = $newUsers + $tryout * 3 + $premium * 30;
+
+        if ($points < 150) {
+            $tier = 1; $percent = 20; $next = 150;
+        } elseif ($points < 300) {
+            $tier = 2; $percent = 25; $next = 300;
+        } else {
+            $tier = 3; $percent = 30; $next = null;
+        }
+
+        return [
+            'new_users' => $newUsers,
+            'tryout' => $tryout,
+            'premium' => $premium,
+            'revenue' => $revenue,
+            'points' => $points,
+            'tier' => $tier,
+            'percent' => $percent,
+            'next_tier_points' => $next,
+            'points_to_next' => $next === null ? null : $next - $points,
+            'komisi' => (int) ceil($revenue * $percent / 100),
+        ];
+    }
+
+    /** Kunjungan dan klik dari tabel linktree_events (tracking biolink dan landing). */
+    private function funnel(string $code, Carbon $start, Carbon $end, array $current): array
+    {
+        $events = DB::table('linktree_events')
+            ->where('affiliator_id', $code)
+            ->where('event_date', '>=', $start->toDateString())
+            ->where('event_date', '<', $end->toDateString());
+
+        $visits = (clone $events)->where('event_type', 'page_view')->count();
+        $visitors = (clone $events)->where('event_type', 'page_view')->distinct()->count('visitor_token');
+        $checkoutClicks = (clone $events)->where('event_type', 'link_click')
+            ->where('link_url', 'like', '%/checkout%')->count();
+
+        return [
+            'visits' => $visits,
+            'visitors' => $visitors,
+            'checkout_clicks' => $checkoutClicks,
+            'signups' => $current['new_users'],
+            'tryout' => $current['tryout'],
+            'premium' => $current['premium'],
+        ];
+    }
+
+    private function recentTransactions(string $code): array
+    {
+        return DB::table('affiliate_commissions')
+            ->join('transactions', 'affiliate_commissions.transaction_ref', '=', 'transactions.reference')
+            ->join('users', 'transactions.user_id', '=', 'users.user_id')
+            ->join('multi_tenant_products', 'transactions.product_id', '=', 'multi_tenant_products.id')
+            ->where('affiliate_commissions.source_id', $code)
+            ->orderBy('transactions.paid_at', 'desc')
+            ->limit(5)
+            ->get([
+                'users.user_name',
+                'multi_tenant_products.name as product_name',
+                'transactions.paid_at',
+                'affiliate_commissions.revenue',
+                'affiliate_commissions.commission_rate',
+            ])
+            ->map(fn ($r) => [
+                'buyer' => $r->user_name,
+                'product' => $r->product_name,
+                'paid_at' => $r->paid_at,
+                'komisi' => (int) round($r->revenue * $r->commission_rate / 100),
+            ])
+            ->all();
+    }
+}
