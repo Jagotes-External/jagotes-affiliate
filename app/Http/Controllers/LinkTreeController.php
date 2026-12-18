@@ -50,6 +50,12 @@ class LinkTreeController extends Controller
 
     public function showPublicBiolink($referral_code)
     {
+        // Sementara semua biolink dialihkan ke landing page CPNS.
+        // Matikan dengan BIOLINK_REDIRECT_TO_CPNS=false di .env (tanpa deploy kode).
+        if (config('services.jagotes.biolink_redirect_cpns')) {
+            return redirect()->route('landing.cpns', array_merge(['referral_code' => $referral_code], request()->query()));
+        }
+
        
         $profile = \App\Models\AffiliateUser
             ::where('referral_code', $referral_code)

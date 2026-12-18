@@ -51,4 +51,11 @@ class LinktreeTrackingTest extends TestCase
         $middleware = new \App\Http\Middleware\VerifyCsrfToken(app(), app('encrypter'));
         $this->assertContains('biolink/track', $prop->getValue($middleware));
     }
+
+    public function test_biolink_dialihkan_ke_landing_cpns_dengan_query_terjaga()
+    {
+        config(['services.jagotes.biolink_redirect_cpns' => true]);
+
+        $this->get('/u/RINA?v=video-1')->assertRedirect(route('landing.cpns', ['referral_code' => 'RINA', 'v' => 'video-1']));
+    }
 }
