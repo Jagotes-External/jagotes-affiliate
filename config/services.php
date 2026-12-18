@@ -30,6 +30,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'jagotes' => [
+        // Tujuan tombol checkout di landing page affiliator. ?code=<referral_code> ditambahkan otomatis.
+        'cpns_checkout_url' => env('JAGOTES_CPNS_CHECKOUT_URL', 'https://jagotes.id/cpns/checkout/?product_selected=lengkap'),
+        'cpns_tryout_gratis_url' => env('JAGOTES_CPNS_TRYOUT_GRATIS_URL', 'https://portal-cpns.jagotes.id/tryout-room/215'),
+        'cpns_price' => env('JAGOTES_CPNS_PRICE', 'Rp199.000'),
+    ],
+
     'supabase' => [
         'url' => env('SUPABASE_URL'),
         'key' => env('SUPABASE_KEY'),

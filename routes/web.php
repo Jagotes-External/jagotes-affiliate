@@ -16,6 +16,7 @@ use App\Http\Controllers\CourseModuleDetailController;
 
 Auth::routes();
 Route::get('/u/{referral_code}', [App\Http\Controllers\LinkTreeController::class, 'showPublicBiolink']);
+Route::get('/u/{referral_code}/cpns', [App\Http\Controllers\LinkTreeController::class, 'showCpnsLanding'])->name('landing.cpns');
 Route::post('/biolink/track', [App\Http\Controllers\LinkTreeController::class, 'trackAnalytics'])->name('linktree.track');
   
 Route::group(['middleware' => ['auth']], function () {

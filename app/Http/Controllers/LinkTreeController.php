@@ -74,6 +74,26 @@ class LinkTreeController extends Controller
         return view('linktree', compact('profile', 'categories'));
     }
 
+    /**
+     * Landing page affiliator program CPNS: /u/{referral_code}/cpns
+     * Untuk trafik TikTok (live dan video). Tombol checkout membawa ?code=.
+     */
+    public function showCpnsLanding($referral_code)
+    {
+        $profile = \App\Models\AffiliateUser::where('referral_code', $referral_code)->firstOrFail();
+
+        $withCode = function (string $url) use ($profile) {
+            $sep = str_contains($url, '?') ? '&' : '?';
+            return $url . $sep . 'code=' . urlencode($profile->referral_code);
+        };
+
+        $checkoutUrl = $withCode(config('services.jagotes.cpns_checkout_url'));
+        $tryoutUrl = config('services.jagotes.cpns_tryout_gratis_url');
+        $price = config('services.jagotes.cpns_price');
+
+        return view('landing-cpns', compact('profile', 'checkoutUrl', 'tryoutUrl', 'price'));
+    }
+
     public function trackAnalytics(Request $request)
     {
         // Hilangkan (int) agar tetap menjadi Varchar/String
