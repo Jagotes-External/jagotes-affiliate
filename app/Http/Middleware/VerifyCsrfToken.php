@@ -12,6 +12,8 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // Endpoint tracking publik (sendBeacon dari halaman biolink/landing). Browser dalam aplikasi
+        // yang memblokir cookie tidak punya session, sehingga token CSRF tidak mungkin cocok.
+        'biolink/track',
     ];
 }

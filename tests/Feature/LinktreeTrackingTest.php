@@ -43,4 +43,12 @@ class LinktreeTrackingTest extends TestCase
 
         $this->assertSame(0, LinktreeEvent::count());
     }
+
+    public function test_tracking_dikecualikan_dari_csrf()
+    {
+        $prop = new \ReflectionProperty(\App\Http\Middleware\VerifyCsrfToken::class, 'except');
+        $prop->setAccessible(true);
+        $middleware = new \App\Http\Middleware\VerifyCsrfToken(app(), app('encrypter'));
+        $this->assertContains('biolink/track', $prop->getValue($middleware));
+    }
 }
