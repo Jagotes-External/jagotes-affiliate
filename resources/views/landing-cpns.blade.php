@@ -77,7 +77,8 @@
         <a class="btn btn-out track" href="{{ $tryoutUrl }}?code={{ urlencode($profile->referral_code) }}">Coba tryout gratis dulu</a>
     </section>
 
-    <section class="card" aria-label="Kuis 3 soal">
+    {{-- Sementara disembunyikan. Hapus atribut hidden untuk menampilkan kuis lagi. --}}
+    <section class="card" aria-label="Kuis 3 soal" hidden>
         <div class="qhead">
             <div class="eyebrow">COBA DULU · 3 SOAL</div>
             <div class="muted" id="progress">Soal 1 dari 3</div>
