@@ -31,12 +31,11 @@ return [
     ],
 
     'jagotes' => [
-        // Tujuan tombol checkout di landing page affiliator. ?code=<referral_code> ditambahkan otomatis.
-        'cpns_checkout_url' => env('JAGOTES_CPNS_CHECKOUT_URL', 'https://jagotes.id/cpns/checkout/?product_selected=lengkap'),
+        // Tujuan tombol beli di landing page affiliator (halaman langganan, tanpa paket tertentu). ?code=<referral_code> ditambahkan otomatis.
+        'cpns_checkout_url' => env('JAGOTES_CPNS_CHECKOUT_URL', 'https://portal-cpns.jagotes.id/langganan'),
         'cpns_tryout_gratis_url' => env('JAGOTES_CPNS_TRYOUT_GRATIS_URL', 'https://portal-cpns.jagotes.id/tryout-room/215'),
         // Sementara: alihkan /u/{kode} ke /u/{kode}/cpns
         'biolink_redirect_cpns' => env('BIOLINK_REDIRECT_TO_CPNS', true),
-        'cpns_price' => env('JAGOTES_CPNS_PRICE', 'Rp199.000'),
     ],
 
     'supabase' => [
