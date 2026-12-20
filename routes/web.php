@@ -29,6 +29,9 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/organization-perfomance', [App\Http\Controllers\HomeController::class, 'organizationPerformance'])->name('organization-perfomance');
     Route::get('/free-to-perfomance', [App\Http\Controllers\HomeController::class, 'freeTryoutPerformance'])->name('free-to-perfomance');
     
+    Route::get('/dashboard', [App\Http\Controllers\AffiliatorDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/data', [App\Http\Controllers\AffiliatorDashboardController::class, 'data'])->name('dashboard.data');
+
     Route::get('/affiliator-performance/overview', [App\Http\Controllers\DataController::class, 'affiliatorPerformanceOverview'])->name('affiliator-performance-overview');
     
 

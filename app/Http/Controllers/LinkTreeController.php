@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class LinkTreeController extends Controller
@@ -51,6 +50,12 @@ class LinkTreeController extends Controller
 
     public function showPublicBiolink($referral_code)
     {
+        // Sementara semua biolink dialihkan ke landing page CPNS.
+        // Matikan dengan BIOLINK_REDIRECT_TO_CPNS=false di .env (tanpa deploy kode).
+        if (config('services.jagotes.biolink_redirect_cpns')) {
+            return redirect()->route('landing.cpns', array_merge(['referral_code' => $referral_code], request()->query()));
+        }
+
        
         $profile = \App\Models\AffiliateUser
             ::where('referral_code', $referral_code)
@@ -96,33 +101,25 @@ class LinkTreeController extends Controller
 
     public function trackAnalytics(Request $request)
     {
-        // Hilangkan (int) agar tetap menjadi Varchar/String
-        $affiliatorId = $request->input('affiliator_id'); 
-        $visitorToken = $request->input('visitor_token');
-        $isNew        = $request->input('is_new') == '1';
-        
-        // Tangkap parameter event baru
-        $eventType    = $request->input('event_type', 'page_view');
-        $linkUrl      = $request->input('link_url', null);
-
-        $supabaseUrl = config('services.supabase.url') . '/rest/v1/rpc/track_linktree_visit';
-        $supabaseKey = config('services.supabase.key');
+        $data = $request->validate([
+            'affiliator_id' => 'required|string|max:64',
+            'visitor_token' => 'required|string|max:64',
+            'is_new'        => 'nullable',
+            'event_type'    => 'nullable|in:page_view,link_click',
+            'link_url'      => 'nullable|string|max:2048',
+        ]);
 
         try {
-            Http::withHeaders([
-                'apikey'        => $supabaseKey,
-                'Authorization' => 'Bearer ' . $supabaseKey,
-                'Content-Type'  => 'application/json',
-            ])->post($supabaseUrl, [
-                'p_affiliator_id' => (string) $affiliatorId, // Dikirim sebagai text/string
-                'p_visitor_token' => (string) $visitorToken,
-                'p_is_new'        => (bool) $isNew,
-                'p_date'          => now()->toDateString(),
-                'p_event_type'    => (string) $eventType,
-                'p_link_url'      => $linkUrl,
+            \App\Models\LinktreeEvent::create([
+                'affiliator_id' => $data['affiliator_id'],
+                'visitor_token' => $data['visitor_token'],
+                'is_new'        => in_array($request->input('is_new'), [1, '1', true, 'true'], true),
+                'event_type'    => $data['event_type'] ?? 'page_view',
+                'link_url'      => $data['link_url'] ?? null,
+                'event_date'    => now()->toDateString(),
             ]);
         } catch (\Exception $e) {
-            Log::error('Gagal mengirim tracking ke Supabase: ' . $e->getMessage());
+            Log::error('Gagal menyimpan tracking linktree: ' . $e->getMessage());
         }
 
         return response()->json(['status' => 'ok']);
