@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Tryout SKD CPNS | Jagotes</title>
-    <meta name="description" content="Latihan SKD CPNS dengan sistem CAT dan pembahasan lengkap. Diskon dari mentor sudah terpasang otomatis.">
+    <meta name="description" content="Latihan SKD CPNS dengan sistem CAT dan pembahasan lengkap. Diskon affiliator sudah terpasang otomatis.">
     <link rel="icon" type="image/x-icon" href="https://jagotes.s3.ap-southeast-1.amazonaws.com/images/logo+web.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -60,7 +60,7 @@
         <div class="ava" aria-hidden="true">{{ $initial }}</div>
         <h1 class="name">{{ $profile->name }}</h1>
         <div class="sub">Rekomendasi latihan SKD CPNS</div>
-        <div class="chip">Mentor resmi Jagotes</div>
+        <div class="chip">Affiliator Resmi Jagotes</div>
     </header>
 
     <section class="card" aria-label="Diskon khusus affiliator">
