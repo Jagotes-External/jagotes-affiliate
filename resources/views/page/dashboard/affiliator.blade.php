@@ -35,6 +35,22 @@
   .db-table .r { text-align: right; font-weight: 700; }
   .db-muted { font-size: 13px; color: #3C4F63; }
   .db-empty { padding: 12px 0; color: #4A5F75; font-size: 13px; }
+  .db-loading { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; background: #EEF4FA; color: #0A3D62; font-size: 13px; font-weight: 600; }
+  .db-loading[hidden] { display: none; }
+  .db-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #C9D6E3; border-top-color: #1565A8; animation: db-spin .8s linear infinite; flex: none; }
+  .db-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; background: #FDE8E8; color: #7F1D1D; font-size: 13px; font-weight: 600; }
+  .db-error[hidden] { display: none; }
+  .db-error button { min-height: 36px; padding: 0 14px; border-radius: 100px; border: 0; background: #7F1D1D; color: #fff; font-weight: 700; cursor: pointer; }
+  .db-data.is-loading .sk { color: transparent !important; background: linear-gradient(90deg, #E8EEF5 25%, #F5F8FB 50%, #E8EEF5 75%); background-size: 200% 100%; animation: db-shimmer 1.2s ease-in-out infinite; border-radius: 6px; user-select: none; }
+  .db-data.is-loading .sk * { color: transparent !important; }
+  .db-data.is-loading .db-delta.sk { display: inline-block; min-width: 110px; min-height: 14px; }
+  .db-data.is-loading .db-num.sk { display: inline-block; min-width: 90px; min-height: 32px; }
+  .db-data.is-loading .db-bar > i { width: 0 !important; }
+  .db-data.is-loading #tierBar { background: transparent; }
+  .db-sk-line { height: 14px; margin: 8px 0 16px; border-radius: 6px; background: linear-gradient(90deg, #E8EEF5 25%, #F5F8FB 50%, #E8EEF5 75%); background-size: 200% 100%; animation: db-shimmer 1.2s ease-in-out infinite; }
+  @keyframes db-spin { to { transform: rotate(360deg); } }
+  @keyframes db-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .db-spin, .db-sk-line, .db-data.is-loading .sk { animation: none; } }
   @media (max-width: 991px) { .db-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .db-grid2, .db-grid2b { grid-template-columns: 1fr; } }
 </style>
 @stop
@@ -69,25 +85,28 @@
   </div>
 
   <div id="dbStatus" class="db-empty" hidden></div>
+  <div id="dbLoading" class="db-loading" role="status" aria-live="polite" hidden><span class="db-spin" aria-hidden="true"></span><span id="dbLoadingText">Memuat data...</span></div>
+  <div id="dbError" class="db-error" role="alert" hidden><span id="dbErrorText">Gagal memuat data.</span><button type="button" id="btnRetry">Coba lagi</button></div>
 
+  <div class="db-data is-loading" id="dbData" aria-busy="true">
   <div class="db-grid4">
-    <div class="db-card"><div class="db-label">Estimasi komisi</div><div class="db-num" id="komisi">-</div><div class="db-delta" id="komisiDelta"></div></div>
-    <div class="db-card"><div class="db-label">Pendaftar baru</div><div class="db-num" id="newUsers">-</div><div class="db-delta" id="newUsersDelta"></div></div>
-    <div class="db-card"><div class="db-label">Ikut tryout</div><div class="db-num" id="tryout">-</div><div class="db-delta" id="tryoutDelta"></div></div>
-    <div class="db-card"><div class="db-label">Beli premium</div><div class="db-num" id="premium">-</div><div class="db-delta" id="premiumDelta"></div></div>
+    <div class="db-card"><div class="db-label">Estimasi komisi</div><div class="db-num sk" id="komisi">-</div><div class="db-delta sk" id="komisiDelta"></div></div>
+    <div class="db-card"><div class="db-label">Pendaftar baru</div><div class="db-num sk" id="newUsers">-</div><div class="db-delta sk" id="newUsersDelta"></div></div>
+    <div class="db-card"><div class="db-label">Ikut tryout</div><div class="db-num sk" id="tryout">-</div><div class="db-delta sk" id="tryoutDelta"></div></div>
+    <div class="db-card"><div class="db-label">Beli premium</div><div class="db-num sk" id="premium">-</div><div class="db-delta sk" id="premiumDelta"></div></div>
   </div>
 
   <div class="db-grid2">
     <div class="db-card">
       <h2>Dari klik sampai beli</h2>
-      <div id="funnel"></div>
+      <div id="funnel"><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div></div>
       <div class="db-muted mt-2">Kunjungan dan klik dari halaman biolink dan landing kamu. Pendaftar, tryout, dan pembeli dihitung dari kode referralmu, bukan per pengunjung, jadi persentasenya perkiraan kasar.</div>
     </div>
     <div class="db-card">
-      <h2 id="tierTitle">Tier -</h2>
+      <h2 id="tierTitle" class="sk">Tier - · bagi hasil -%</h2>
       <div class="db-bar gold"><i id="tierBar" style="width:0"></i></div>
-      <div class="db-muted" id="tierText"></div>
-      <div class="mt-3 pt-3 border-top">
+      <div class="db-muted sk" id="tierText">0 / 0 poin. Tinggal 0 poin lagi.</div>
+      <div class="mt-3 pt-3 border-top sk">
         <div class="db-row"><span>User baru <span id="pUsers"></span> × 1</span><b id="pUsersPts">-</b></div>
         <div class="db-row mt-2"><span>Ikut tryout <span id="pTryout"></span> × 3</span><b id="pTryoutPts">-</b></div>
         <div class="db-row mt-2"><span>Beli premium <span id="pPremium"></span> × 30</span><b id="pPremiumPts">-</b></div>
@@ -99,8 +118,8 @@
     <div class="db-card">
       <h2>Saldo</h2>
       <div class="db-label">Bisa ditarik</div>
-      <div class="db-num" id="saldo">-</div>
-      <div class="db-muted my-2">Pending bulan ini: <b id="saldoPending">-</b></div>
+      <div class="db-num sk" id="saldo">-</div>
+      <div class="db-muted my-2 sk">Pending bulan ini: <b id="saldoPending">-</b></div>
       <a class="db-btn dark" href="{{ route('saldo') }}">Tarik saldo</a>
     </div>
     <div class="db-card">
@@ -110,9 +129,10 @@
       </div>
       <table class="db-table">
         <thead><tr><th>Pembeli</th><th>Paket</th><th>Tanggal</th><th class="r">Komisi</th></tr></thead>
-        <tbody id="trx"><tr><td colspan="4" class="db-empty">Memuat...</td></tr></tbody>
+        <tbody id="trx"><tr><td colspan="4"><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div></td></tr></tbody>
       </table>
     </div>
+  </div>
   </div>
 </section>
 @endsection
@@ -170,18 +190,47 @@
     }).join('') : '<tr><td colspan="4" class="db-empty">Belum ada transaksi.</td></tr>';
   }
 
+  var SK_FUNNEL = '<div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div>';
+  var SK_TRX = '<tr><td colspan="4"><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div></td></tr>';
+  var reqId = 0;
+
+  // Selama data dimuat: angka lama disamarkan jadi kerangka berkilau, supaya tidak terbaca sebagai hasil periode baru.
+  function setLoading(on, label) {
+    var data = $('dbData');
+    data.classList.toggle('is-loading', on);
+    data.setAttribute('aria-busy', on ? 'true' : 'false');
+    $('dbLoading').hidden = !on;
+    $('periode').disabled = on;
+    if (on) {
+      $('dbLoadingText').textContent = 'Memuat data' + (label ? ' ' + label : '') + '...';
+      $('funnel').innerHTML = SK_FUNNEL;
+      $('trx').innerHTML = SK_TRX;
+    }
+  }
+
   function load() {
     var o = $('periode').selectedOptions[0];
-    if (!o) { $('dbStatus').hidden = false; $('dbStatus').textContent = 'Belum ada periode.'; return; }
+    $('dbError').hidden = true;
+    if (!o) { $('dbStatus').hidden = false; $('dbStatus').textContent = 'Belum ada periode.'; setLoading(false); return; }
     $('dbStatus').hidden = true;
+    var id = ++reqId;
+    setLoading(true, o.textContent.trim());
     var q = new URLSearchParams({ start_date: o.dataset.start, end_date: o.dataset.end });
     fetch("{{ route('dashboard.data') }}?" + q, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(render)
-      .catch(function () { $('dbStatus').hidden = false; $('dbStatus').textContent = 'Gagal memuat data. Coba muat ulang halaman.'; });
+      .then(function (d) { if (id !== reqId) return; render(d); setLoading(false); })
+      .catch(function () {
+        if (id !== reqId) return;
+        // Tetap tampilkan kerangka (bukan angka kosong atau lama) dan beri tombol coba lagi.
+        $('dbLoading').hidden = true;
+        $('periode').disabled = false;
+        $('dbError').hidden = false;
+        $('dbErrorText').textContent = 'Gagal memuat data periode ini.';
+      });
   }
 
   $('periode').addEventListener('change', load);
+  $('btnRetry').addEventListener('click', load);
   $('btnCopy').addEventListener('click', function () {
     var b = this;
     navigator.clipboard.writeText($('landingUrl').textContent.trim()).then(function () {
