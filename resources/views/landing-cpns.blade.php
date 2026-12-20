@@ -21,7 +21,7 @@
         .chip { font-size: 12px; font-weight: 600; background: rgba(255,255,255,.14); border-radius: 100px; padding: 5px 12px; }
         .card { background: #fff; color: #0A3D62; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
         .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #8A5A00; }
-        .price { font-size: 28px; font-weight: 800; }
+        .price { font-size: 20px; line-height: 1.3; font-weight: 800; }
         .muted { font-size: 13px; line-height: 1.45; color: #3C4F63; }
         .btn { min-height: 50px; border-radius: 100px; background: #F5A623; color: #0A3D62; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; padding: 0 16px; text-align: center; }
         .btn:hover { background: #FFB93D; }
@@ -63,11 +63,11 @@
         <div class="chip">Mentor resmi Jagotes</div>
     </header>
 
-    <section class="card" aria-label="Paket SKD CPNS">
-        <div class="eyebrow">PAKET SKD CPNS</div>
-        <div class="price">{{ $price }}</div>
-        <div class="muted">Diskon dari mentor sudah terpasang otomatis di link checkout. Tidak perlu ketik kode.</div>
-        <a class="btn track" href="{{ $checkoutUrl }}">Beli sekarang, langsung checkout</a>
+    <section class="card" aria-label="Diskon khusus affiliator">
+        <div class="eyebrow">DISKON KHUSUS AFFILIATOR</div>
+        <div class="price">Diskon spesial dari {{ $profile->name }}</div>
+        <div class="muted">Diskon sudah terpasang otomatis lewat link ini. Tidak perlu ketik kode.</div>
+        <a class="btn track" href="{{ $checkoutUrl }}">Klaim diskon sekarang</a>
     </section>
 
     <section class="prog">
@@ -77,7 +77,8 @@
         <a class="btn btn-out track" href="{{ $tryoutUrl }}?code={{ urlencode($profile->referral_code) }}">Coba tryout gratis dulu</a>
     </section>
 
-    <section class="card" aria-label="Kuis 3 soal">
+    {{-- Sementara disembunyikan. Hapus atribut hidden untuk menampilkan kuis lagi. --}}
+    <section class="card" aria-label="Kuis 3 soal" hidden>
         <div class="qhead">
             <div class="eyebrow">COBA DULU · 3 SOAL</div>
             <div class="muted" id="progress">Soal 1 dari 3</div>
@@ -92,8 +93,8 @@
         <div class="stack" id="result" hidden>
             <div class="score"><b id="score">0</b><span>/3</span></div>
             <div class="q" id="rtext"></div>
-            <div class="muted">Di tes asli ada 110 soal dalam 100 menit. Coba tryout lengkapnya, diskon mentor sudah terpasang.</div>
-            <a class="btn track" href="{{ $checkoutUrl }}">Lanjut ke tryout lengkap</a>
+            <div class="muted">Di tes asli ada 110 soal dalam 100 menit. Klaim diskon khusus affiliator untuk tryout lengkapnya.</div>
+            <a class="btn track" href="{{ $checkoutUrl }}">Klaim diskon sekarang</a>
             <button type="button" class="linkbtn" id="restart">Ulangi kuis</button>
         </div>
     </section>

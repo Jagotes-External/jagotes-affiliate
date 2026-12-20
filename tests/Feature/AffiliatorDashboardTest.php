@@ -81,6 +81,7 @@ class AffiliatorDashboardTest extends TestCase
             ['affiliator_id' => 'RINA', 'visitor_token' => 'v1', 'event_type' => 'page_view', 'link_url' => null, 'event_date' => '2026-12-03'],
             ['affiliator_id' => 'RINA', 'visitor_token' => 'v2', 'event_type' => 'page_view', 'link_url' => null, 'event_date' => '2026-12-03'],
             ['affiliator_id' => 'RINA', 'visitor_token' => 'v1', 'event_type' => 'link_click', 'link_url' => 'https://jagotes.id/cpns/checkout/?code=RINA', 'event_date' => '2026-12-03'],
+            ['affiliator_id' => 'RINA', 'visitor_token' => 'v3', 'event_type' => 'link_click', 'link_url' => 'https://portal-cpns.jagotes.id/langganan?code=RINA', 'event_date' => '2026-12-03'],
             ['affiliator_id' => 'RINA', 'visitor_token' => 'v2', 'event_type' => 'link_click', 'link_url' => 'https://portal-cpns.jagotes.id/tryout-room/215', 'event_date' => '2026-12-03'],
         ]);
 
@@ -97,7 +98,7 @@ class AffiliatorDashboardTest extends TestCase
             ->assertJsonPath('previous.new_users', 1)       // e
             ->assertJsonPath('funnel.visits', 3)
             ->assertJsonPath('funnel.visitors', 2)
-            ->assertJsonPath('funnel.checkout_clicks', 1)   // hanya link yang mengandung /checkout
+            ->assertJsonPath('funnel.checkout_clicks', 2)   // hanya link /langganan atau /checkout (lama)
             ->assertJsonPath('transaksi.0.buyer', 'A')
             ->assertJsonPath('transaksi.0.komisi', 50000);  // 200.000 x commission_rate 25%
     }

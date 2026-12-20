@@ -139,7 +139,10 @@ class AffiliatorDashboardController extends Controller
         $visits = (clone $events)->where('event_type', 'page_view')->count();
         $visitors = (clone $events)->where('event_type', 'page_view')->distinct()->count('visitor_token');
         $checkoutClicks = (clone $events)->where('event_type', 'link_click')
-            ->where('link_url', 'like', '%/checkout%')->count();
+            ->where(function ($q) {
+                // /langganan = halaman beli sekarang; /checkout = link lama sebelum landing diganti.
+                $q->where('link_url', 'like', '%/langganan%')->orWhere('link_url', 'like', '%/checkout%');
+            })->count();
 
         return [
             'visits' => $visits,

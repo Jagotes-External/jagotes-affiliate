@@ -60,7 +60,7 @@
     <div>
       <div class="db-eyebrow">LINK PROMOSI UTAMA · CPNS</div>
       <div class="url" id="landingUrl">{{ $landingUrl }}</div>
-      <div class="hint">Tempel di bio TikTok. Pembeli langsung ke checkout, diskonmu terpasang otomatis.</div>
+      <div class="hint">Tempel di bio TikTok. Pembeli diarahkan ke halaman langganan, diskonmu terpasang otomatis.</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <button type="button" class="db-btn" id="btnCopy">Salin link</button>

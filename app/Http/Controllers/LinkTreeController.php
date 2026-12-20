@@ -94,9 +94,8 @@ class LinkTreeController extends Controller
 
         $checkoutUrl = $withCode(config('services.jagotes.cpns_checkout_url'));
         $tryoutUrl = config('services.jagotes.cpns_tryout_gratis_url');
-        $price = config('services.jagotes.cpns_price');
 
-        return view('landing-cpns', compact('profile', 'checkoutUrl', 'tryoutUrl', 'price'));
+        return view('landing-cpns', compact('profile', 'checkoutUrl', 'tryoutUrl'));
     }
 
     public function trackAnalytics(Request $request)
