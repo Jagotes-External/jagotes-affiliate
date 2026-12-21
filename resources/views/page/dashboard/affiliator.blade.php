@@ -16,6 +16,7 @@
   .db-btn.out { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.6); font-weight: 700; }
   .db-btn.dark { background: #0A3D62; color: #fff; }
   .db-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .db-grid1 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
   .db-grid2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
   .db-grid2b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; }
   .db-card { background: #fff; border: 1px solid #E1E8F0; border-radius: 16px; padding: 18px 20px; }
@@ -46,7 +47,6 @@
   .db-data.is-loading .db-delta.sk { display: inline-block; min-width: 110px; min-height: 14px; }
   .db-data.is-loading .db-num.sk { display: inline-block; min-width: 90px; min-height: 32px; }
   .db-data.is-loading .db-bar > i { width: 0 !important; }
-  .db-data.is-loading #tierBar { background: transparent; }
   .db-sk-line { height: 14px; margin: 8px 0 16px; border-radius: 6px; background: linear-gradient(90deg, #E8EEF5 25%, #F5F8FB 50%, #E8EEF5 75%); background-size: 200% 100%; animation: db-shimmer 1.2s ease-in-out infinite; }
   @keyframes db-spin { to { transform: rotate(360deg); } }
   @keyframes db-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
@@ -90,27 +90,17 @@
 
   <div class="db-data is-loading" id="dbData" aria-busy="true">
   <div class="db-grid4">
-    <div class="db-card"><div class="db-label">Estimasi komisi</div><div class="db-num sk" id="komisi">-</div><div class="db-delta sk" id="komisiDelta"></div></div>
+    <div class="db-card"><div class="db-label">Komisi</div><div class="db-num sk" id="komisi">-</div><div class="db-delta sk" id="komisiDelta"></div></div>
     <div class="db-card"><div class="db-label">Pendaftar baru</div><div class="db-num sk" id="newUsers">-</div><div class="db-delta sk" id="newUsersDelta"></div></div>
     <div class="db-card"><div class="db-label">Ikut tryout</div><div class="db-num sk" id="tryout">-</div><div class="db-delta sk" id="tryoutDelta"></div></div>
     <div class="db-card"><div class="db-label">Beli premium</div><div class="db-num sk" id="premium">-</div><div class="db-delta sk" id="premiumDelta"></div></div>
   </div>
 
-  <div class="db-grid2">
+  <div class="db-grid1">
     <div class="db-card">
       <h2>Dari klik sampai beli</h2>
       <div id="funnel"><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div><div class="db-sk-line"></div></div>
       <div class="db-muted mt-2">Kunjungan dan klik dari halaman biolink dan landing kamu. Pendaftar, tryout, dan pembeli dihitung dari kode referralmu, bukan per pengunjung, jadi persentasenya perkiraan kasar.</div>
-    </div>
-    <div class="db-card">
-      <h2 id="tierTitle" class="sk">Tier - · bagi hasil -%</h2>
-      <div class="db-bar gold"><i id="tierBar" style="width:0"></i></div>
-      <div class="db-muted sk" id="tierText">0 / 0 poin. Tinggal 0 poin lagi.</div>
-      <div class="mt-3 pt-3 border-top sk">
-        <div class="db-row"><span>User baru <span id="pUsers"></span> × 1</span><b id="pUsersPts">-</b></div>
-        <div class="db-row mt-2"><span>Ikut tryout <span id="pTryout"></span> × 3</span><b id="pTryoutPts">-</b></div>
-        <div class="db-row mt-2"><span>Beli premium <span id="pPremium"></span> × 30</span><b id="pPremiumPts">-</b></div>
-      </div>
     </div>
   </div>
 
@@ -172,15 +162,6 @@
       funnelRow('Daftar akun', f.signups, base, pc(f.signups, f.checkout_clicks) + ' dari klik') +
       funnelRow('Ikut tryout', f.tryout, base, pc(f.tryout, f.signups) + ' dari daftar') +
       funnelRow('Beli premium', f.premium, base, pc(f.premium, f.signups) + ' dari daftar');
-
-    $('tierTitle').textContent = 'Tier ' + c.tier + ' · bagi hasil ' + c.percent + '%';
-    $('tierBar').style.width = (c.next_tier_points ? Math.min(100, c.points / c.next_tier_points * 100) : 100) + '%';
-    $('tierText').innerHTML = c.next_tier_points
-      ? c.points + ' / ' + c.next_tier_points + ' poin. Tinggal <b>' + c.points_to_next + ' poin</b> lagi untuk naik tier.'
-      : c.points + ' poin. Kamu sudah di tier tertinggi.';
-    $('pUsers').textContent = c.new_users; $('pUsersPts').textContent = c.new_users;
-    $('pTryout').textContent = c.tryout; $('pTryoutPts').textContent = c.tryout * 3;
-    $('pPremium').textContent = c.premium; $('pPremiumPts').textContent = c.premium * 30;
 
     $('saldo').textContent = rp(d.saldo.tersedia);
     $('saldoPending').textContent = rp(d.saldo.pending);

@@ -243,27 +243,13 @@ class DataController extends Controller
             ->count();
 
 
-        $total_point = $new_users + $tryout*3 + $premium*30;
-        if($total_point < 150){
-            $tier = 1;
-            $percent_komisi = 0.2;
-        }else if($total_point < 300){
-            $tier = 2;
-            $percent_komisi = 0.25;
-        }else{
-            $tier = 3;
-            $percent_komisi = 0.3;
-        }
-
-        $revenue = \DB::table('affiliate_commissions')
+        // Komisi aktual: sama dengan halaman Saldo/Transaksi (commission_rate dikunci backend per transaksi).
+        $komisi = (int) ceil(\DB::table('affiliate_commissions')
             ->where([$this->sales_q()])
             ->whereBetween(\DB::raw('DATE(paid_at)'), [$request->start_date, $request->end_date])
-            ->sum('revenue');
+            ->sum(\DB::raw('revenue * commission_rate / 100')));
 
-        $komisi = $revenue * $percent_komisi;
-        $percent_komisi = $percent_komisi*100;
-        
-        return response()->json(compact('premium','tryout','new_users', 'total_point', 'tier', 'percent_komisi','komisi'));
+        return response()->json(compact('premium','tryout','new_users','komisi'));
     }
     
 }
