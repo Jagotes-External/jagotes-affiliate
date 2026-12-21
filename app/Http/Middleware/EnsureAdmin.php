@@ -6,13 +6,13 @@ use Closure;
 use Illuminate\Http\Request;
 
 /**
- * Membatasi route hanya untuk role admin. Pengguna lain mendapat 403.
+ * Membatasi route hanya untuk role admin dan superadmin. Pengguna lain mendapat 403.
  */
 class EnsureAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        if (!auth()->check() || auth()->user()->role !== 'admin') {
+        if (!auth()->check() || !auth()->user()->isAdmin()) {
             abort(403);
         }
 

@@ -117,12 +117,12 @@
     <ul class="sidebar-nav" id="sidebar-nav">
 
       <li class="nav-item">
-        <a class="nav-link collapsed" href="{{ auth()->check() && auth()->user()->role == 'admin' ? route('admin.summary') : route('home') }}">
+        <a class="nav-link collapsed" href="{{ auth()->check() && auth()->user()->isAdmin() ? route('admin.summary') : route('home') }}">
           <i class="bi bi-grid"></i>
           <span>Overview</span>
         </a>
       </li><!-- End Dashboard Nav -->       
-      @if (auth()->check() && auth()->user()->role != "admin")
+      @if (auth()->check() && !auth()->user()->isAdmin())
       <li class="nav-item">
         <a class="nav-link collapsed" href="{{route('saldo')}}">
           <i class="bi bi-wallet"></i>
@@ -154,7 +154,7 @@
           <span>Pengaturan Web</span>
         </a>
       </li>
-      @elseif (auth()->check() && auth()->user()->role != "admin")
+      @elseif (auth()->check() && !auth()->user()->isAdmin())
       <li class="nav-item">
         <a class="nav-link collapsed" href="{{url('/affiliator-profile')}}">
           <i class="bi bi-gear"></i>
@@ -162,7 +162,7 @@
         </a>
       </li>
       @endif
-      @if (auth()->check() && auth()->user()->role == "admin")
+      @if (auth()->check() && auth()->user()->isAdmin())
       <li class="nav-item">
         <a class="nav-link collapsed" href="{{route('affiliator-performance')}}">
           <i class="bi bi-cash-coin"></i>

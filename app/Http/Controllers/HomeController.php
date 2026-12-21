@@ -17,7 +17,7 @@ class HomeController extends Controller
     {
         // Admin ke Ringkasan Admin; affiliator memakai halaman dashboard baru; partner tetap overview lama.
         if (!$request->ajax()) {
-            if (auth()->user()->role === 'admin') {
+            if (auth()->user()->isAdmin()) {
                 return redirect()->route('admin.summary');
             }
             if (auth()->user()->role !== 'partner') {

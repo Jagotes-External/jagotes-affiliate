@@ -20,7 +20,7 @@ class AdminPagesTest extends TestCase
             $t->string('role')->nullable(); $t->string('organization')->nullable();
             $t->string('referral_code')->nullable(); $t->text('linktree_sort')->nullable();
             $t->string('remember_token')->nullable(); $t->timestamps();
-            $t->boolean('is_show_to_admin')->default(1);
+            $t->boolean('is_show_to_admin')->default(1); $t->double('commission')->nullable();
         });
         Schema::create('users', function ($t) {
             $t->bigIncrements('id'); $t->string('referenced_by')->nullable(); $t->dateTime('created_at')->nullable();
@@ -293,5 +293,110 @@ class AdminPagesTest extends TestCase
 
         $aff = $this->actingAs($this->rina)->get(route('dashboard'))->assertOk();
         $aff->assertSee('<span>Saldo</span>', false)->assertSee('<span>Pengaturan Akun</span>', false);
+    }
+
+    public function test_admin_membuat_akun_affiliator()
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.affiliators.create'))->assertOk()->assertSee('Tambah Affiliator');
+
+        // Password kosong -> dibuat otomatis dan ditampilkan sekali.
+        $res = $this->actingAs($admin)->post(route('admin.affiliators.store'), [
+            'name' => '  Sari Wulandari ', 'email' => 'SARI@Example.com', 'referral_code' => 'SARI', 'commission' => 25, 'password' => '',
+        ])->assertRedirect(route('admin.affiliators.create'));
+
+        $user = DB::table('affiliate_users')->where('referral_code', 'SARI')->first();
+        $this->assertSame('affiliator', $user->role);
+        $this->assertSame('Sari Wulandari', $user->name);
+        $this->assertSame('sari@example.com', $user->email);
+        $this->assertEquals(25, $user->commission);
+        $this->assertSame(1, (int) $user->is_show_to_admin);
+
+        $created = session('created');
+        $this->assertSame('SARI', $created['referral_code']);
+        $this->assertSame(12, strlen($created['password']));
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check($created['password'], $user->password));
+        $this->get(route('admin.affiliators.create'))->assertSee($created['password']);   // tampil sekali setelah redirect
+        $this->get(route('admin.affiliators.create'))->assertDontSee($created['password']); // dan tidak lagi
+
+        // Password diisi admin -> tidak ditampilkan ulang.
+        $this->actingAs($admin)->post(route('admin.affiliators.store'), [
+            'name' => 'Budi', 'email' => 'budi@x.id', 'referral_code' => 'BUDI_1', 'commission' => 20.5, 'password' => 'rahasia123',
+        ])->assertRedirect();
+        $this->assertNull(session('created')['password']);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('rahasia123', DB::table('affiliate_users')->where('referral_code', 'BUDI_1')->value('password')));
+        // Terlihat di halaman performa.
+        $codes = $this->actingAs($admin)->get(route('affiliator-performance'))->viewData('rows')->pluck('referral_code')->all();
+        $this->assertContains('SARI', $codes);
+    }
+
+    public function test_pembuatan_akun_affiliator_divalidasi_dan_dibatasi_admin()
+    {
+        $this->post(route('admin.affiliators.store'), [])->assertRedirect('/login');
+        $this->actingAs($this->rina)->get(route('admin.affiliators.create'))->assertStatus(403);
+        $this->actingAs($this->rina)->post(route('admin.affiliators.store'), ['name' => 'X'])->assertStatus(403);
+        $this->assertSame(0, DB::table('affiliate_users')->where('name', 'X')->count());
+
+        DB::table('affiliate_users')->where('referral_code', 'PART')->update(['organization' => 'SEKDIN']);
+        $admin = $this->admin();
+        $base = ['name' => 'Baru', 'email' => 'baru@x.id', 'referral_code' => 'BARU', 'commission' => 20];
+
+        foreach ([
+            ['email' => 'rina@x.id'],                 // email sudah dipakai
+            ['referral_code' => 'RINA'],              // kode sudah dipakai
+            ['referral_code' => 'sekdin'],            // kode organisasi, huruf kecil
+            ['referral_code' => 'SEKDIN'],            // kode organisasi
+            ['referral_code' => 'ada spasi'],         // karakter tidak valid
+            ['referral_code' => 'a/b'],
+            ['commission' => 101],
+            ['commission' => -1],
+            ['commission' => ''],
+            ['password' => 'pendek'],
+            ['email' => 'bukan-email'],
+            ['name' => ''],
+        ] as $override) {
+            $this->actingAs($admin)->from(route('admin.affiliators.create'))
+                ->post(route('admin.affiliators.store'), array_merge($base, $override))
+                ->assertRedirect(route('admin.affiliators.create'))
+                ->assertSessionHasErrors(array_keys($override));
+        }
+        $this->assertSame(0, DB::table('affiliate_users')->where('name', 'Baru')->count());
+    }
+
+    public function test_register_publik_ditutup()
+    {
+        $this->get('/register')->assertStatus(404);
+        $this->post('/register', ['name' => 'X', 'email' => 'x@x.id', 'referral_code' => 'XX', 'password' => 'password123', 'password_confirmation' => 'password123'])->assertStatus(404);
+        $this->assertSame(0, DB::table('affiliate_users')->where('email', 'x@x.id')->count());
+        $this->get('/login')->assertOk();   // login tetap ada
+    }
+
+    public function test_superadmin_dan_admin_boleh_membuat_akun_selain_itu_tidak()
+    {
+        $payload = ['name' => 'Baru', 'email' => 'baru@x.id', 'referral_code' => 'BARU', 'commission' => 20, 'password' => 'rahasia123'];
+
+        // Hanya admin dan superadmin.
+        foreach ([$this->rina, AffiliateUser::where('referral_code', 'PART')->first()] as $blocked) {
+            $this->actingAs($blocked)->get(route('admin.affiliators.create'))->assertStatus(403);
+            $this->actingAs($blocked)->post(route('admin.affiliators.store'), $payload)->assertStatus(403);
+        }
+        $this->assertSame(0, DB::table('affiliate_users')->where('referral_code', 'BARU')->count());
+
+        $super = $this->user('Super', 'SUP', 'superadmin');
+        $this->actingAs($super)->get(route('admin.affiliators.create'))->assertOk();
+        $this->actingAs($super)->post(route('admin.affiliators.store'), $payload)->assertRedirect();
+        $this->assertSame('affiliator', DB::table('affiliate_users')->where('referral_code', 'BARU')->value('role'));
+
+        // Superadmin juga masuk ke halaman admin lain dan sidebarnya sama dengan admin.
+        $html = $this->actingAs($super)->get(route('admin.summary'))->assertOk()->getContent();
+        $this->assertStringContainsString('Penarikan Saldo', $html);
+        $this->assertStringNotContainsString('<span>Saldo</span>', $html);
+        $this->actingAs($super)->get(route('affiliator-performance'))->assertOk();
+        $this->actingAs($super)->get(route('home'))->assertRedirect(route('admin.summary'));
+        $this->actingAs($super)->get(route('admin.affiliator-dashboard', 'RINA'))->assertOk();
+
+        // Superadmin bukan affiliator, jadi tidak muncul di tabel performa.
+        $codes = $this->actingAs($super)->get(route('affiliator-performance'))->viewData('rows')->pluck('referral_code')->all();
+        $this->assertNotContains('SUP', $codes);
     }
 }

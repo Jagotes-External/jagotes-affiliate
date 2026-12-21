@@ -14,7 +14,8 @@ use App\Http\Controllers\CourseModuleDetailController;
 */
 
 
-Auth::routes();
+// Pendaftaran publik ditutup; akun affiliator dibuat oleh admin di /admin/affiliator/create.
+Auth::routes(['register' => false]);
 Route::get('/u/{referral_code}', [App\Http\Controllers\LinkTreeController::class, 'showPublicBiolink']);
 Route::get('/u/{referral_code}/cpns', [App\Http\Controllers\LinkTreeController::class, 'showCpnsLanding'])->name('landing.cpns');
 Route::post('/biolink/track', [App\Http\Controllers\LinkTreeController::class, 'trackAnalytics'])->name('linktree.track');
@@ -30,6 +31,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::middleware('admin')->group(function () {
         Route::get('/admin', [App\Http\Controllers\AdminController::class, 'summary'])->name('admin.summary');
         Route::get('/affiliator-performance', [App\Http\Controllers\AdminController::class, 'performance'])->name('affiliator-performance');
+        Route::get('/admin/affiliator/create', [App\Http\Controllers\AdminAffiliatorController::class, 'create'])->name('admin.affiliators.create');
+        Route::post('/admin/affiliator', [App\Http\Controllers\AdminAffiliatorController::class, 'store'])->name('admin.affiliators.store');
         Route::get('/admin/affiliator/{code}/dashboard', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminIndex'])->name('admin.affiliator-dashboard');
         Route::get('/admin/affiliator/{code}/dashboard/data', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminData'])->name('admin.affiliator-dashboard.data');
         Route::get('/admin/penarikan', [App\Http\Controllers\AdminController::class, 'withdrawals'])->name('admin.withdrawals');

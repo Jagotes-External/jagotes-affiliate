@@ -3,6 +3,7 @@
 <div class="pagetitle">
     <h1>Affiliator Performance</h1>
     <p class="text-muted small mb-0">Performa semua affiliator. Klik nama untuk melihat profilnya.</p>
+    <a class="btn btn-primary btn-sm mt-2" href="{{ route('admin.affiliators.create') }}">+ Tambah affiliator</a>
 </div>
 <section class="section">
     @include('admin._period', [
