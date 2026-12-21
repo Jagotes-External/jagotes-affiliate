@@ -24,9 +24,18 @@ class AdminPagesTest extends TestCase
         });
         Schema::create('users', function ($t) {
             $t->bigIncrements('id'); $t->string('referenced_by')->nullable(); $t->dateTime('created_at')->nullable();
+            $t->string('user_id')->nullable(); $t->string('user_name')->nullable();
+            $t->dateTime('last_tryout_at')->nullable(); $t->dateTime('premium_until')->nullable();
+        });
+        Schema::create('transactions', function ($t) {
+            $t->bigIncrements('id'); $t->string('reference')->nullable(); $t->string('user_id')->nullable();
+            $t->unsignedBigInteger('product_id')->nullable(); $t->dateTime('paid_at')->nullable();
+        });
+        Schema::create('multi_tenant_products', function ($t) {
+            $t->bigIncrements('id'); $t->string('name')->nullable();
         });
         Schema::create('affiliate_commissions', function ($t) {
-            $t->bigIncrements('id'); $t->string('source')->nullable(); $t->string('source_id')->nullable();
+            $t->bigIncrements('id'); $t->string('source')->nullable(); $t->string('source_id')->nullable(); $t->string('transaction_ref')->nullable();
             $t->double('revenue')->default(0); $t->double('commission_rate')->default(0); $t->dateTime('paid_at')->nullable();
         });
         Schema::create('linktree_events', function ($t) {
@@ -208,5 +217,42 @@ class AdminPagesTest extends TestCase
         $wd = $this->actingAs($admin)->get(route('admin.withdrawals'))->assertOk();
         $this->assertSame(1, $wd->viewData('summary')['jumlah']);
         $wd->assertDontSee('Tersembunyi');
+    }
+
+    public function test_admin_melihat_dashboard_affiliator_read_only()
+    {
+        $admin = $this->admin();
+        $res = $this->actingAs($admin)->get(route('admin.affiliator-dashboard', 'RINA'))->assertOk();
+        $res->assertViewIs('page.dashboard.affiliator')
+            ->assertSee('Anda melihat dashboard')
+            ->assertSee('bio.jagotes.id/u/RINA/cpns')
+            ->assertSee(route('admin.affiliator-dashboard.data', 'RINA'), false)
+            ->assertDontSee('Tarik saldo');
+
+        $data = $this->actingAs($admin)
+            ->getJson(route('admin.affiliator-dashboard.data', ['code' => 'RINA', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31']))
+            ->assertOk();
+        $data->assertJsonPath('current.premium', 1)
+            ->assertJsonPath('current.komisi', 50000)           // data RINA, bukan milik admin
+            ->assertJsonPath('funnel.visits', 2)
+            ->assertJsonPath('saldo.tersedia', 15000)           // 25.000 - penarikan 10.000
+            ->assertJsonPath('saldo.pending', 50000);
+    }
+
+    public function test_dashboard_affiliator_untuk_admin_dibatasi()
+    {
+        $hidden = $this->user('Tersembunyi', 'HIDE');
+        DB::table('affiliate_users')->where('id', $hidden->id)->update(['is_show_to_admin' => 0]);
+        $partner = AffiliateUser::where('referral_code', 'PART')->first();
+        $admin = $this->admin();
+
+        $this->get(route('admin.affiliator-dashboard', 'RINA'))->assertRedirect('/login');
+        $this->actingAs($this->dimas)->get(route('admin.affiliator-dashboard', 'RINA'))->assertStatus(403);
+        $this->actingAs($this->dimas)->getJson(route('admin.affiliator-dashboard.data', ['code' => 'RINA', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31']))->assertStatus(403);
+
+        foreach (['HIDE', 'PART', 'TIDAKADA', 'ADM'] as $code) {
+            $this->actingAs($admin)->get(route('admin.affiliator-dashboard', $code))->assertStatus(404);
+            $this->actingAs($admin)->getJson(route('admin.affiliator-dashboard.data', ['code' => $code, 'start_date' => '2026-12-01', 'end_date' => '2026-12-31']))->assertStatus(404);
+        }
     }
 }

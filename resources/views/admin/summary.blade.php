@@ -41,7 +41,7 @@
                     <tbody>
                     @forelse($top as $r)
                         <tr>
-                            <td>{{ $r->name }}<br><span class="text-muted small">{{ $r->referral_code }}</span></td>
+                            <td><a href="{{ route('admin.affiliator-dashboard', $r->referral_code) }}">{{ $r->name }}</a><br><span class="text-muted small">{{ $r->referral_code }}</span></td>
                             <td class="text-end">{{ number_format($r->kunjungan, 0, ',', '.') }}</td>
                             <td class="text-end">{{ number_format($r->pendaftar, 0, ',', '.') }}</td>
                             <td class="text-end">{{ $r->beli }}</td>

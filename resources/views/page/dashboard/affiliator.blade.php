@@ -57,10 +57,21 @@
 
 @section('content')
 <section class="db">
+  @if($readOnly)
+  <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-3" role="status">
+    <span>Anda melihat dashboard <b>{{ $name }}</b> ({{ $code }}) sebagai admin. Hanya baca.</span>
+    <select class="form-select form-select-sm w-auto ms-auto" aria-label="Pilih affiliator" onchange="if(this.value) location.href=this.value">
+      @foreach($affiliators as $a)
+        <option value="{{ route('admin.affiliator-dashboard', $a->referral_code) }}" {{ $a->referral_code === $code ? 'selected' : '' }}>{{ $a->name }} ({{ $a->referral_code }})</option>
+      @endforeach
+    </select>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ route('affiliator-performance') }}">Kembali ke daftar</a>
+  </div>
+  @endif
   <div class="db-head">
     <div>
-      <h1>Halo, {{ $name }}</h1>
-      <p>Ringkasan performa promosi kamu</p>
+      <h1>{{ $readOnly ? $name : 'Halo, ' . $name }}</h1>
+      <p>{{ $readOnly ? 'Ringkasan performa promosi affiliator' : 'Ringkasan performa promosi kamu' }}</p>
     </div>
     <div>
       <label for="periode" class="db-label me-2">Periode</label>
@@ -110,12 +121,12 @@
       <div class="db-label">Bisa ditarik</div>
       <div class="db-num sk" id="saldo">-</div>
       <div class="db-muted my-2 sk">Pending bulan ini: <b id="saldoPending">-</b></div>
-      <a class="db-btn dark" href="{{ route('saldo') }}">Tarik saldo</a>
+      @unless($readOnly)<a class="db-btn dark" href="{{ route('saldo') }}">Tarik saldo</a>@endunless
     </div>
     <div class="db-card">
       <div class="d-flex justify-content-between align-items-baseline">
         <h2>Transaksi terbaru</h2>
-        <a href="{{ route('transaksi') }}" class="small fw-bold">Lihat semua</a>
+        @unless($readOnly)<a href="{{ route('transaksi') }}" class="small fw-bold">Lihat semua</a>@endunless
       </div>
       <table class="db-table">
         <thead><tr><th>Pembeli</th><th>Paket</th><th>Tanggal</th><th class="r">Komisi</th></tr></thead>
@@ -197,7 +208,7 @@
     var id = ++reqId;
     setLoading(true, o.textContent.trim());
     var q = new URLSearchParams({ start_date: o.dataset.start, end_date: o.dataset.end });
-    fetch("{{ route('dashboard.data') }}?" + q, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+    fetch("{{ $dataUrl }}?" + q, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) { if (id !== reqId) return; render(d); setLoading(false); })
       .catch(function () {
