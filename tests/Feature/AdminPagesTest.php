@@ -362,4 +362,41 @@ class AdminPagesTest extends TestCase
         }
         $this->assertSame(0, DB::table('affiliate_users')->where('name', 'Baru')->count());
     }
+
+    public function test_register_publik_ditutup()
+    {
+        $this->get('/register')->assertStatus(404);
+        $this->post('/register', ['name' => 'X', 'email' => 'x@x.id', 'referral_code' => 'XX', 'password' => 'password123', 'password_confirmation' => 'password123'])->assertStatus(404);
+        $this->assertSame(0, DB::table('affiliate_users')->where('email', 'x@x.id')->count());
+        $this->get('/login')->assertOk();   // login tetap ada
+    }
+
+    public function test_superadmin_dan_admin_boleh_membuat_akun_selain_itu_tidak()
+    {
+        $payload = ['name' => 'Baru', 'email' => 'baru@x.id', 'referral_code' => 'BARU', 'commission' => 20, 'password' => 'rahasia123'];
+
+        // Hanya admin dan superadmin.
+        foreach ([$this->rina, AffiliateUser::where('referral_code', 'PART')->first()] as $blocked) {
+            $this->actingAs($blocked)->get(route('admin.affiliators.create'))->assertStatus(403);
+            $this->actingAs($blocked)->post(route('admin.affiliators.store'), $payload)->assertStatus(403);
+        }
+        $this->assertSame(0, DB::table('affiliate_users')->where('referral_code', 'BARU')->count());
+
+        $super = $this->user('Super', 'SUP', 'superadmin');
+        $this->actingAs($super)->get(route('admin.affiliators.create'))->assertOk();
+        $this->actingAs($super)->post(route('admin.affiliators.store'), $payload)->assertRedirect();
+        $this->assertSame('affiliator', DB::table('affiliate_users')->where('referral_code', 'BARU')->value('role'));
+
+        // Superadmin juga masuk ke halaman admin lain dan sidebarnya sama dengan admin.
+        $html = $this->actingAs($super)->get(route('admin.summary'))->assertOk()->getContent();
+        $this->assertStringContainsString('Penarikan Saldo', $html);
+        $this->assertStringNotContainsString('<span>Saldo</span>', $html);
+        $this->actingAs($super)->get(route('affiliator-performance'))->assertOk();
+        $this->actingAs($super)->get(route('home'))->assertRedirect(route('admin.summary'));
+        $this->actingAs($super)->get(route('admin.affiliator-dashboard', 'RINA'))->assertOk();
+
+        // Superadmin bukan affiliator, jadi tidak muncul di tabel performa.
+        $codes = $this->actingAs($super)->get(route('affiliator-performance'))->viewData('rows')->pluck('referral_code')->all();
+        $this->assertNotContains('SUP', $codes);
+    }
 }

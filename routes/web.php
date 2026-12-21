@@ -14,7 +14,8 @@ use App\Http\Controllers\CourseModuleDetailController;
 */
 
 
-Auth::routes();
+// Pendaftaran publik ditutup; akun affiliator dibuat oleh admin di /admin/affiliator/create.
+Auth::routes(['register' => false]);
 Route::get('/u/{referral_code}', [App\Http\Controllers\LinkTreeController::class, 'showPublicBiolink']);
 Route::get('/u/{referral_code}/cpns', [App\Http\Controllers\LinkTreeController::class, 'showCpnsLanding'])->name('landing.cpns');
 Route::post('/biolink/track', [App\Http\Controllers\LinkTreeController::class, 'trackAnalytics'])->name('linktree.track');

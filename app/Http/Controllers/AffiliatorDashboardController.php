@@ -60,7 +60,7 @@ class AffiliatorDashboardController extends Controller
     /** Hanya affiliator (role affiliator) yang ditampilkan ke admin; selain itu 404. */
     private function visibleAffiliator(string $code)
     {
-        abort_unless(auth()->check() && auth()->user()->role === 'admin', 403);
+        abort_unless(auth()->check() && auth()->user()->isAdmin(), 403);
 
         $affiliator = DB::table('affiliate_users')
             ->where('referral_code', $code)

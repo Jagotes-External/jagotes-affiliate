@@ -13,6 +13,14 @@ class AffiliateUser extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     
+    /** Role yang memiliki akses halaman admin dan boleh membuat akun affiliator. */
+    public const ADMIN_ROLES = ['admin', 'superadmin'];
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
     protected $fillable = [
         'name',
         'email',

@@ -8,7 +8,7 @@ class AffiliatorController extends Controller
 {
     public function showUser($referral_code=null)
     {
-        if($referral_code && auth()->user()->role != "admin"){
+        if($referral_code && !auth()->user()->isAdmin()){
             return "halaman ini tidak bisa kamu akses";
         }
         $masa_aktif = [];
