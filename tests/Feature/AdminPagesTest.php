@@ -20,6 +20,7 @@ class AdminPagesTest extends TestCase
             $t->string('role')->nullable(); $t->string('organization')->nullable();
             $t->string('referral_code')->nullable(); $t->text('linktree_sort')->nullable();
             $t->string('remember_token')->nullable(); $t->timestamps();
+            $t->boolean('is_show_to_admin')->default(1);
         });
         Schema::create('users', function ($t) {
             $t->bigIncrements('id'); $t->string('referenced_by')->nullable(); $t->dateTime('created_at')->nullable();
@@ -178,5 +179,33 @@ class AdminPagesTest extends TestCase
 
         $csv = $this->actingAs($this->admin())->get(route('admin.withdrawals', ['export' => 'csv']))->assertOk()->streamedContent();
         $this->assertStringContainsString('1234564821', $csv);
+    }
+
+    public function test_hanya_role_affiliator_yang_tampil_ditandai_is_show_to_admin()
+    {
+        // Role kosong dan affiliator yang disembunyikan tidak dihitung; penjualannya tidak masuk omset.
+        $legacy = AffiliateUser::create(['name' => 'Tanpa Role', 'email' => 'n@x.id', 'password' => 'x', 'role' => null, 'referral_code' => 'NOROLE']);
+        $hidden = $this->user('Tersembunyi', 'HIDE');
+        DB::table('affiliate_users')->where('id', $hidden->id)->update(['is_show_to_admin' => 0]);
+        DB::table('affiliate_commissions')->insert([
+            ['source' => 'affiliate_link', 'source_id' => 'HIDE', 'revenue' => 500000, 'commission_rate' => 25, 'paid_at' => '2026-12-06 09:00:00'],
+            ['source' => 'affiliate_link', 'source_id' => 'NOROLE', 'revenue' => 700000, 'commission_rate' => 25, 'paid_at' => '2026-12-06 09:00:00'],
+        ]);
+        DB::table('affiliate_withdrawals')->insert([
+            ['id' => 'wid-2', 'affiliate_id' => $hidden->id, 'amount' => 77000, 'status' => 'PENDING', 'created_at' => '2026-12-18 10:00:00', 'updated_at' => '2026-12-18 10:00:00', 'bank_account' => '{}'],
+        ]);
+
+        $admin = $this->admin();
+        $perf = $this->actingAs($admin)->get(route('affiliator-performance'))->assertOk();
+        $this->assertEqualsCanonicalizing(['RINA', 'DIMAS'], $perf->viewData('rows')->pluck('referral_code')->all());
+        $this->assertEquals(200000, $perf->viewData('summary')['omset']);
+
+        $sum = $this->actingAs($admin)->get(route('admin.summary'))->assertOk()->viewData('kpi');
+        $this->assertEquals(200000, $sum['omset']);
+        $this->assertSame(1, $sum['penarikan_n']);
+
+        $wd = $this->actingAs($admin)->get(route('admin.withdrawals'))->assertOk();
+        $this->assertSame(1, $wd->viewData('summary')['jumlah']);
+        $wd->assertDontSee('Tersembunyi');
     }
 }
