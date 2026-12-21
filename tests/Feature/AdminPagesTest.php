@@ -183,8 +183,12 @@ class AdminPagesTest extends TestCase
         $res->assertSee('BCA ····4821', false)->assertDontSee('1234564821');
         $res->assertDontSee('Setujui');
 
-        $none = $this->actingAs($this->admin())->get(route('admin.withdrawals', ['status' => 'PENDING', 'periode' => '1']))->assertOk();
-        $this->assertCount(0, $none->viewData('rows'));
+        // Tanpa filter: penarikan di luar periode berjalan tetap tampil.
+        DB::table('affiliate_withdrawals')->insert(['id' => 'wid-old', 'affiliate_id' => $this->dimas->id, 'amount' => 5000, 'status' => 'SELESAI',
+            'created_at' => '2026-01-05 10:00:00', 'updated_at' => '2026-01-05 10:00:00', 'bank_account' => '{}']);
+        $all = $this->actingAs($this->admin())->get(route('admin.withdrawals'))->assertOk();
+        $this->assertSame(2, $all->viewData('summary')['jumlah']);
+        $all->assertDontSee('name="periode"', false)->assertDontSee('name="status"', false);
 
         $csv = $this->actingAs($this->admin())->get(route('admin.withdrawals', ['export' => 'csv']))->assertOk()->streamedContent();
         $this->assertStringContainsString('1234564821', $csv);
@@ -274,5 +278,20 @@ class AdminPagesTest extends TestCase
         $this->assertEquals(340000, $row->omset);
         $this->assertSame(85000, $row->komisi);
         $this->assertSame(3, $row->pendaftar);                  // 2 sebelumnya + 'Rina'
+    }
+
+    public function test_sidebar_admin_hanya_tiga_menu()
+    {
+        $html = $this->actingAs($this->admin())->get(route('admin.summary'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Overview', $html);
+        $this->assertStringContainsString('Affiliator Performance', $html);
+        $this->assertStringContainsString('Penarikan Saldo', $html);
+        foreach (['<span>Saldo</span>', '<span>Pengaturan Akun</span>', 'Dashboard Affiliator', 'Administrator', 'Organization Performance'] as $gone) {
+            $this->assertStringNotContainsString($gone, $html);
+        }
+
+        $aff = $this->actingAs($this->rina)->get(route('dashboard'))->assertOk();
+        $aff->assertSee('<span>Saldo</span>', false)->assertSee('<span>Pengaturan Akun</span>', false);
     }
 }
