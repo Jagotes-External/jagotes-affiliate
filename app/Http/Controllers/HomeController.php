@@ -15,9 +15,14 @@ class HomeController extends Controller
     
     public function index(Request $request)
     {
-        // Affiliator (bukan partner/admin) memakai halaman dashboard baru; partner dan admin tetap overview lama.
-        if (!$request->ajax() && !in_array(auth()->user()->role, ['partner', 'admin'], true)) {
-            return app(AffiliatorDashboardController::class)->index();
+        // Admin ke Ringkasan Admin; affiliator memakai halaman dashboard baru; partner tetap overview lama.
+        if (!$request->ajax()) {
+            if (auth()->user()->role === 'admin') {
+                return redirect()->route('admin.summary');
+            }
+            if (auth()->user()->role !== 'partner') {
+                return app(AffiliatorDashboardController::class)->index();
+            }
         }
 
         if($request->ajax()){
@@ -124,71 +129,5 @@ class HomeController extends Controller
         $data = auth()->user();
         $cooldown = 0;
         return view('account')->with(compact('data','cooldown'));
-    }
-
-    public function affiliatePerformance()
-    {
-        if(auth()->user()->role != "admin"){
-            return "unauthorize";
-        }
-
-        $data = \DB::table('affiliator_performance_new')
-            ->get();
-
-        return view('affiliator_performance')->with(compact('data'));
-            
-
-    }
-
-    public function organizationPerformance(Request $request)
-    {      
-        $tenantIds = ["SEKDIN", "LPDP", "CPNS", "PPPK", "skd_bumn", "tryout-goptn", "rasionalisasi"];  
-        if($request->ajax()){
-            if($request->tenant_id){
-                $tenantIds[] = $request->tenant_id;
-            }
-
-            if($request->start < "2025-01-01"){
-                $request->start = "2025-01-01";
-            }
-
-            $data_detail =  app('App\Http\Controllers\DataController')
-                    ->getOrganizationPerformance($tenantIds, $request->start, $request->end);
-
-            
-            $data_detail = $data_detail->map(function ($row) {
-                $row->omset = (int) $row->omset;
-                $row->paid = (int) $row->paid;
-                $row->invoice_create = (int) $row->invoice_create;
-                $row->registered_users = (int) $row->registered_users;
-                return $row;
-            });        
-            
-            $data_summary = $data_detail->groupBy('tenant_site_id')->map(function ($rows) {
-                return [
-                    'tenant_site_id' => $rows->first()->tenant_site_id,
-                    'user_baru' => $rows->sum('registered_users'),
-                    'invoice_create' => $rows->sum('invoice_create'),
-                    'paid' => $rows->sum('paid'),
-                    'omset' => $rows->sum('omset'),
-                ];
-            })->values();
-            
-            return response()->json(compact('data_detail', 'data_summary'));
-
-        }
-
-        return view('organization_performance')->with(compact('tenantIds'));
-    }
-
-    public function freeTryoutPerformance(Request $request)
-    {
-        $blueprint = ["OJK","SEKDIN", "SNBT", "LPDP", "CPNS", "PPPK", "BUMN"];
-
-        $data =  app('App\Http\Controllers\DataController')
-            ->getFreeTryoutPerformance($blueprint);
-
-        return view('free_to')->with(compact('data'));
-
     }
 }

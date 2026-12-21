@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AffiliateUser;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class AdminPagesTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Carbon\Carbon::setTestNow('2026-12-21 12:00:00');
+
+        Schema::create('affiliate_users', function ($t) {
+            $t->bigIncrements('id');
+            $t->string('name'); $t->string('email')->nullable(); $t->string('password')->nullable();
+            $t->string('role')->nullable(); $t->string('organization')->nullable();
+            $t->string('referral_code')->nullable(); $t->text('linktree_sort')->nullable();
+            $t->string('remember_token')->nullable(); $t->timestamps();
+        });
+        Schema::create('users', function ($t) {
+            $t->bigIncrements('id'); $t->string('referenced_by')->nullable(); $t->dateTime('created_at')->nullable();
+        });
+        Schema::create('affiliate_commissions', function ($t) {
+            $t->bigIncrements('id'); $t->string('source')->nullable(); $t->string('source_id')->nullable();
+            $t->double('revenue')->default(0); $t->double('commission_rate')->default(0); $t->dateTime('paid_at')->nullable();
+        });
+        Schema::create('linktree_events', function ($t) {
+            $t->bigIncrements('id'); $t->string('affiliator_id'); $t->string('visitor_token'); $t->string('event_type');
+            $t->date('event_date');
+        });
+        Schema::create('affiliate_withdrawals', function ($t) {
+            $t->string('id')->primary(); $t->unsignedBigInteger('affiliate_id'); $t->double('amount')->default(0);
+            $t->text('bank_account')->nullable(); $t->string('status')->nullable(); $t->timestamps();
+        });
+        Schema::create('affiliate_time_dimensions', function ($t) {
+            $t->bigIncrements('id'); $t->string('nama_periode'); $t->date('start_date'); $t->date('end_date');
+        });
+
+        DB::table('affiliate_time_dimensions')->insert([
+            ['id' => 1, 'nama_periode' => 'November 2026', 'start_date' => '2026-11-01', 'end_date' => '2026-11-30'],
+            ['id' => 2, 'nama_periode' => 'Desember 2026', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31'],
+        ]);
+
+        $this->rina = $this->user('Rina', 'RINA');
+        $this->dimas = $this->user('Dimas', 'DIMAS');
+        $this->user('Partner Kita', 'PART', 'partner');
+
+        DB::table('users')->insert([
+            ['referenced_by' => 'RINA', 'created_at' => '2026-12-02 10:00:00'],
+            ['referenced_by' => 'RINA', 'created_at' => '2026-12-31 23:30:00'],
+            ['referenced_by' => 'RINA', 'created_at' => '2026-11-10 10:00:00'],
+            ['referenced_by' => 'DIMAS', 'created_at' => '2026-12-05 10:00:00'],
+            ['referenced_by' => null, 'created_at' => '2026-12-05 10:00:00'],
+        ]);
+        DB::table('affiliate_commissions')->insert([
+            ['source' => 'affiliate_link', 'source_id' => 'RINA', 'revenue' => 200000, 'commission_rate' => 25, 'paid_at' => '2026-12-04 09:00:00'], // Des: 50.000
+            ['source' => 'affiliate_code', 'source_id' => 'RINA', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2026-11-04 09:00:00'], // Nov: 25.000
+            ['source' => 'main_web', 'source_id' => '7', 'revenue' => 999999, 'commission_rate' => 1, 'paid_at' => '2026-12-04 09:00:00'], // bukan milik affiliator
+        ]);
+        DB::table('linktree_events')->insert([
+            ['affiliator_id' => 'RINA', 'visitor_token' => 'v1', 'event_type' => 'page_view', 'event_date' => '2026-12-03'],
+            ['affiliator_id' => 'RINA', 'visitor_token' => 'v2', 'event_type' => 'page_view', 'event_date' => '2026-12-03'],
+            ['affiliator_id' => 'RINA', 'visitor_token' => 'v2', 'event_type' => 'link_click', 'event_date' => '2026-12-03'],
+        ]);
+        DB::table('affiliate_withdrawals')->insert([
+            ['id' => 'wid-1', 'affiliate_id' => $this->rina->id, 'amount' => 10000, 'status' => 'PENDING', 'created_at' => '2026-12-17 14:20:00', 'updated_at' => '2026-12-17 14:20:00',
+                'bank_account' => json_encode(['account_number' => '1234564821', 'account_name' => 'Rina Pratama', 'bank_name' => 'BCA'])],
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        \Carbon\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function user(string $name, string $code, string $role = 'affiliator'): AffiliateUser
+    {
+        return AffiliateUser::create(['name' => $name, 'email' => strtolower($code) . '@x.id', 'password' => 'x', 'role' => $role, 'referral_code' => $code]);
+    }
+
+    private function admin(): AffiliateUser
+    {
+        return $this->user('Admin', 'ADM', 'admin');
+    }
+
+    public function test_hanya_admin_yang_boleh_mengakses()
+    {
+        foreach (['admin.summary', 'affiliator-performance', 'admin.withdrawals'] as $name) {
+            $this->get(route($name))->assertRedirect('/login');
+        }
+        foreach (['admin.summary', 'affiliator-performance', 'admin.withdrawals'] as $name) {
+            $this->actingAs($this->rina)->get(route($name))->assertStatus(403);
+        }
+        $this->actingAs(AffiliateUser::where('referral_code', 'PART')->first())->get(route('affiliator-performance'))->assertStatus(403);
+    }
+
+    public function test_performance_default_periode_terbaru_dengan_angka_benar()
+    {
+        $res = $this->actingAs($this->admin())->get(route('affiliator-performance'))->assertOk();
+
+        $rows = $res->viewData('rows')->keyBy('referral_code');
+        $this->assertCount(2, $rows);                       // admin dan partner tidak ikut
+        $rina = $rows['RINA'];
+        $this->assertSame(2, $rina->pendaftar);             // 2 Des dan 31 Des 23:30 (batas akhir termasuk)
+        $this->assertSame(2, $rina->kunjungan);             // hanya page_view
+        $this->assertSame(1, $rina->beli);
+        $this->assertEquals(200000, $rina->omset);
+        $this->assertSame(50000, $rina->komisi);
+        $this->assertEquals(50.0, $rina->konversi);         // 1 pembeli / 2 kunjungan
+        $this->assertEquals(10000, $rina->penarikan);
+        $this->assertEquals(25000 - 10000, $rina->saldo);   // komisi sampai akhir bulan lalu dikurangi penarikan
+        $this->assertTrue($rina->aktif);
+        $this->assertSame('RINA', $res->viewData('rows')->first()->referral_code); // urut omset
+        $this->assertSame('2', $res->viewData('selected'));
+    }
+
+    public function test_performance_periode_lain_filter_status_dan_input_tidak_valid()
+    {
+        $admin = $this->admin();
+        $nov = $this->actingAs($admin)->get(route('affiliator-performance', ['periode' => '1']))->assertOk();
+        $this->assertSame(1, $nov->viewData('rows')->keyBy('referral_code')['RINA']->pendaftar);
+        $this->assertFalse($nov->viewData('rows')->keyBy('referral_code')['DIMAS']->aktif);
+
+        $aktif = $this->actingAs($admin)->get(route('affiliator-performance', ['periode' => '2', 'status' => 'nonaktif']))->assertOk();
+        $this->assertCount(0, $aktif->viewData('rows'));
+
+        $semua = $this->actingAs($admin)->get(route('affiliator-performance', ['periode' => 'all']))->assertOk();
+        $this->assertSame(2, $semua->viewData('rows')->keyBy('referral_code')['RINA']->pendaftar); // sampai hari ini (31 Des belum termasuk)
+
+        $bad = $this->actingAs($admin)->get(route('affiliator-performance', ['periode' => 'x', 'status' => 'zzz']))->assertOk();
+        $this->assertSame('2', $bad->viewData('selected'));
+        $this->assertSame('semua', $bad->viewData('status'));
+    }
+
+    public function test_performance_ekspor_csv()
+    {
+        $res = $this->actingAs($this->admin())->get(route('affiliator-performance', ['export' => 'csv']))->assertOk();
+        $this->assertStringContainsString('text/csv', $res->headers->get('Content-Type'));
+        $csv = $res->streamedContent();
+        $this->assertStringContainsString('Nama,Kode,Kunjungan', $csv);
+        $this->assertStringContainsString('Rina,RINA,2,2,1', $csv);
+    }
+
+    public function test_ringkasan_hanya_menghitung_penjualan_lewat_affiliate()
+    {
+        $res = $this->actingAs($this->admin())->get(route('admin.summary'))->assertOk();
+        $kpi = $res->viewData('kpi');
+
+        $this->assertEquals(200000, $kpi['omset']);         // main_web tidak dihitung
+        $this->assertSame(50000, $kpi['komisi']);
+        $this->assertSame(1, $kpi['trx']);
+        $this->assertSame(3, $kpi['pendaftar']);            // RINA 2 + DIMAS 1
+        $this->assertSame(2, $kpi['total_affiliator']);
+        $this->assertSame(2, $kpi['aktif']);
+        $this->assertSame(1, $kpi['penarikan_n']);
+        $res->assertSee('Rina');
+    }
+
+    public function test_penarikan_riwayat_ringkasan_dan_rekening_tersamar()
+    {
+        $res = $this->actingAs($this->admin())->get(route('admin.withdrawals'))->assertOk();
+        $s = $res->viewData('summary');
+
+        $this->assertEquals(10000, $s['total']);
+        $this->assertSame(1, $s['jumlah']);
+        $this->assertSame(1, $s['pending_n']);
+        $this->assertEquals(15000, $s['saldo_tersedia']);   // RINA 25.000 - 10.000; DIMAS 0
+        $res->assertSee('BCA ····4821', false)->assertDontSee('1234564821');
+        $res->assertDontSee('Setujui');
+
+        $none = $this->actingAs($this->admin())->get(route('admin.withdrawals', ['status' => 'PENDING', 'periode' => '1']))->assertOk();
+        $this->assertCount(0, $none->viewData('rows'));
+
+        $csv = $this->actingAs($this->admin())->get(route('admin.withdrawals', ['export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('1234564821', $csv);
+    }
+}

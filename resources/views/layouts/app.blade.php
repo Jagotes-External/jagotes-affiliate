@@ -161,7 +161,13 @@
       </li>
       @endif
       @if (auth()->check() && auth()->user()->role == "admin")
-      <li class="nav-heading">Administrator</li> 
+      <li class="nav-heading">Administrator</li>
+      <li class="nav-item">
+        <a class="nav-link collapsed" href="{{route('admin.summary')}}">
+          <i class="bi bi-grid"></i>
+          <span>Ringkasan Admin</span>
+        </a>
+      </li>
       <li class="nav-item">
         <a class="nav-link collapsed" href="{{route('affiliator-performance')}}">
           <i class="bi bi-cash-coin"></i>
@@ -169,15 +175,16 @@
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link collapsed" href="{{route('organization-perfomance')}}">
-          <i class="bi bi-cash-coin"></i>
-          <span>Organization Performance</span>
+        <a class="nav-link collapsed" href="{{route('admin.withdrawals')}}">
+          <i class="bi bi-wallet2"></i>
+          <span>Penarikan Saldo</span>
         </a>
       </li>
+      <li class="nav-heading">Akun Saya</li>
       <li class="nav-item">
-        <a class="nav-link collapsed" href="{{route('free-to-perfomance')}}">
-          <i class="bi bi-cash-coin"></i>
-          <span>Free TO Performance</span>
+        <a class="nav-link collapsed" href="{{route('dashboard')}}">
+          <i class="bi bi-speedometer2"></i>
+          <span>Dashboard Affiliator</span>
         </a>
       </li>
       @endif

@@ -1,0 +1,309 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Halaman admin: Ringkasan, Affiliator Performance, dan Penarikan Saldo (hanya riwayat/pantauan,
+ * tanpa persetujuan). Semua route dibatasi middleware `admin`.
+ *
+ * Komisi = revenue x commission_rate / 100 (commission_rate dikunci backend per transaksi),
+ * sama dengan halaman Saldo dan Transaksi milik affiliator.
+ */
+class AdminController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware(['auth', 'admin']);
+    }
+
+    // ------------------------------------------------------------------ Ringkasan
+
+    public function summary(Request $request)
+    {
+        [$periods, $selected, $start, $end, $label] = $this->period($request);
+
+        $rows = $this->performanceRows($start, $end);
+
+        $totalAffiliator = $rows->count();
+        $aktif = $rows->where('aktif', true)->count();
+
+        $viaAffiliate = DB::table('affiliate_commissions')
+            ->whereIn('source', ['affiliate_code', 'affiliate_link'])
+            ->whereBetween('paid_at', [$start, $end])
+            ->selectRaw('COUNT(*) as trx, COALESCE(SUM(revenue),0) as omset, COALESCE(SUM(revenue * commission_rate / 100),0) as komisi')
+            ->first();
+
+        $penarikan = DB::table('affiliate_withdrawals')
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount),0) as total')
+            ->first();
+
+        $terbaru = $this->withdrawalQuery()->orderBy('w.created_at', 'desc')->limit(5)->get()
+            ->map(fn ($r) => $this->decorateWithdrawal($r));
+
+        return view('admin.summary', [
+            'periods' => $periods,
+            'selected' => $selected,
+            'label' => $label,
+            'kpi' => [
+                'omset' => (float) $viaAffiliate->omset,
+                'komisi' => (int) ceil($viaAffiliate->komisi),
+                'trx' => (int) $viaAffiliate->trx,
+                'pendaftar' => (int) $rows->sum('pendaftar'),
+                'aktif' => $aktif,
+                'total_affiliator' => $totalAffiliator,
+                'penarikan_n' => (int) $penarikan->n,
+                'penarikan_total' => (float) $penarikan->total,
+            ],
+            'top' => $rows->sortByDesc('omset')->take(6)->values(),
+            'terbaru' => $terbaru,
+        ]);
+    }
+
+    // ------------------------------------------------------------------ Affiliator Performance
+
+    public function performance(Request $request)
+    {
+        [$periods, $selected, $start, $end, $label] = $this->period($request);
+
+        $status = in_array($request->query('status'), ['aktif', 'nonaktif'], true) ? $request->query('status') : 'semua';
+
+        $all = $this->performanceRows($start, $end);
+        $rows = $all->filter(function ($r) use ($status) {
+            return $status === 'semua' || ($status === 'aktif' ? $r->aktif : !$r->aktif);
+        })->sortByDesc('omset')->values();
+
+        if ($request->query('export') === 'csv') {
+            return $this->csv('affiliator-performance-' . $selected . '.csv',
+                ['Nama', 'Kode', 'Kunjungan', 'Pendaftar', 'Pembeli', 'Konversi (%)', 'Omset', 'Komisi', 'Penarikan', 'Sisa Saldo'],
+                $rows->map(fn ($r) => [$r->name, $r->referral_code, $r->kunjungan, $r->pendaftar, $r->beli, $r->konversi, $r->omset, $r->komisi, $r->penarikan, $r->saldo])->all());
+        }
+
+        return view('admin.performance', [
+            'periods' => $periods,
+            'selected' => $selected,
+            'label' => $label,
+            'status' => $status,
+            'rows' => $rows,
+            'summary' => [
+                'affiliator' => $all->count(),
+                'aktif' => $all->where('aktif', true)->count(),
+                'omset' => $all->sum('omset'),
+                'komisi' => $all->sum('komisi'),
+                'saldo' => $all->sum(fn ($r) => max(0, $r->saldo)),
+            ],
+        ]);
+    }
+
+    // ------------------------------------------------------------------ Penarikan Saldo
+
+    public function withdrawals(Request $request)
+    {
+        [$periods, $selected, $start, $end, $label] = $this->period($request);
+
+        $statuses = DB::table('affiliate_withdrawals')->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')->all();
+        $status = in_array($request->query('status'), $statuses, true) ? $request->query('status') : 'semua';
+
+        $query = $this->withdrawalQuery()->whereBetween('w.created_at', [$start, $end]);
+        if ($status !== 'semua') {
+            $query->where('w.status', $status);
+        }
+        $rows = $query->orderBy('w.created_at', 'desc')->get()->map(fn ($r) => $this->decorateWithdrawal($r));
+
+        if ($request->query('export') === 'csv') {
+            return $this->csv('penarikan-saldo-' . $selected . '.csv',
+                ['Tanggal', 'Affiliator', 'Kode', 'Bank', 'No. Rekening', 'Atas Nama', 'Jumlah', 'Status'],
+                $rows->map(fn ($r) => [$r->created_at, $r->name, $r->referral_code, $r->bank_name, $r->account_number, $r->account_name, $r->amount, $r->status])->all());
+        }
+
+        $pending = $rows->filter(fn ($r) => strtoupper((string) $r->status) === 'PENDING');
+
+        [$availableByCode, $withdrawnByAff] = $this->balances();
+        $saldoTersedia = 0;
+        foreach ($this->affiliatorsQuery()->get() as $a) {
+            $saldoTersedia += max(0, (float) ($availableByCode[$a->referral_code] ?? 0) - (float) ($withdrawnByAff[$a->id] ?? 0));
+        }
+
+        return view('admin.withdrawals', [
+            'periods' => $periods,
+            'selected' => $selected,
+            'label' => $label,
+            'statuses' => $statuses,
+            'status' => $status,
+            'rows' => $rows,
+            'summary' => [
+                'total' => $rows->sum('amount'),
+                'jumlah' => $rows->count(),
+                'affiliator' => $rows->pluck('affiliate_id')->unique()->count(),
+                'pending_n' => $pending->count(),
+                'pending_total' => $pending->sum('amount'),
+                'saldo_tersedia' => $saldoTersedia,
+            ],
+        ]);
+    }
+
+    // ------------------------------------------------------------------ Helper
+
+    /**
+     * Periode dari ?periode=<id affiliate_time_dimensions>|all. Default: periode terbaru yang sudah mulai.
+     * Mengembalikan [daftar periode, nilai terpilih, awal, akhir, label].
+     */
+    private function period(Request $request): array
+    {
+        $periods = DB::table('affiliate_time_dimensions')
+            ->where('start_date', '<', Carbon::now())
+            ->orderBy('start_date', 'desc')
+            ->get(['id', 'nama_periode', 'start_date', 'end_date']);
+
+        $param = (string) $request->query('periode');
+
+        if ($param === 'all') {
+            return [$periods, 'all', Carbon::parse('2024-01-01')->startOfDay(), Carbon::now()->endOfDay(), 'Semua waktu'];
+        }
+
+        $period = $periods->firstWhere('id', (int) $param) ?? $periods->first();
+
+        if (!$period) {
+            return [$periods, 'all', Carbon::parse('2024-01-01')->startOfDay(), Carbon::now()->endOfDay(), 'Semua waktu'];
+        }
+
+        return [
+            $periods,
+            (string) $period->id,
+            Carbon::parse($period->start_date)->startOfDay(),
+            Carbon::parse($period->end_date)->endOfDay(),
+            $period->nama_periode,
+        ];
+    }
+
+    private function affiliatorsQuery()
+    {
+        return DB::table('affiliate_users')
+            ->where(function ($q) {
+                $q->whereNull('role')->orWhereNotIn('role', ['admin', 'partner']);
+            })
+            ->whereNotNull('referral_code')
+            ->select('id', 'name', 'referral_code');
+    }
+
+    /**
+     * Saldo tersedia sama dengan yang dilihat affiliator: komisi sampai akhir bulan lalu dikurangi
+     * seluruh penarikan. Mengembalikan [komisi tersedia per kode referral, penarikan per id affiliator].
+     */
+    private function balances(): array
+    {
+        $cutoff = Carbon::now()->startOfMonth();
+
+        $available = DB::table('affiliate_commissions')
+            ->where('paid_at', '<', $cutoff)
+            ->groupBy('source_id')
+            ->selectRaw('source_id, SUM(revenue * commission_rate / 100) as komisi')
+            ->pluck('komisi', 'source_id')
+            ->map(fn ($v) => ceil($v))
+            ->all();
+
+        $withdrawn = DB::table('affiliate_withdrawals')
+            ->groupBy('affiliate_id')
+            ->selectRaw('affiliate_id, SUM(amount) as total')
+            ->pluck('total', 'affiliate_id')
+            ->all();
+
+        return [$available, $withdrawn];
+    }
+
+    /** Satu baris per affiliator dengan angka pada rentang waktu. Hanya query teragregasi (tanpa N+1). */
+    private function performanceRows(Carbon $start, Carbon $end)
+    {
+        $affiliators = $this->affiliatorsQuery()->get();
+
+        $commissions = DB::table('affiliate_commissions')
+            ->whereBetween('paid_at', [$start, $end])
+            ->groupBy('source_id')
+            ->selectRaw('source_id, COUNT(*) as beli, SUM(revenue) as omset, SUM(revenue * commission_rate / 100) as komisi')
+            ->get()->keyBy('source_id');
+
+        $registered = DB::table('users')
+            ->whereNotNull('referenced_by')
+            ->whereBetween('created_at', [$start, $end])
+            ->groupBy('referenced_by')
+            ->selectRaw('referenced_by, COUNT(*) as n')
+            ->pluck('n', 'referenced_by');
+
+        $visits = DB::table('linktree_events')
+            ->where('event_type', 'page_view')
+            ->whereBetween('event_date', [$start->toDateString(), $end->toDateString()])
+            ->groupBy('affiliator_id')
+            ->selectRaw('affiliator_id, COUNT(*) as n')
+            ->pluck('n', 'affiliator_id');
+
+        $withdrawnPeriod = DB::table('affiliate_withdrawals')
+            ->whereBetween('created_at', [$start, $end])
+            ->groupBy('affiliate_id')
+            ->selectRaw('affiliate_id, SUM(amount) as total')
+            ->pluck('total', 'affiliate_id');
+
+        [$available, $withdrawnAll] = $this->balances();
+
+        return $affiliators->map(function ($a) use ($commissions, $registered, $visits, $withdrawnPeriod, $available, $withdrawnAll) {
+            $code = $a->referral_code;
+            $c = $commissions->get($code);
+            $beli = (int) ($c->beli ?? 0);
+            $kunjungan = (int) ($visits[$code] ?? 0);
+            $pendaftar = (int) ($registered[$code] ?? 0);
+
+            return (object) [
+                'id' => $a->id,
+                'name' => $a->name,
+                'referral_code' => $code,
+                'kunjungan' => $kunjungan,
+                'pendaftar' => $pendaftar,
+                'beli' => $beli,
+                'konversi' => $kunjungan > 0 ? round($beli / $kunjungan * 100, 1) : 0,
+                'omset' => (float) ($c->omset ?? 0),
+                'komisi' => (int) ceil($c->komisi ?? 0),
+                'penarikan' => (float) ($withdrawnPeriod[$a->id] ?? 0),
+                'saldo' => (float) ($available[$code] ?? 0) - (float) ($withdrawnAll[$a->id] ?? 0),
+                'aktif' => $pendaftar > 0 || $beli > 0,
+            ];
+        })->values();
+    }
+
+    private function withdrawalQuery()
+    {
+        return DB::table('affiliate_withdrawals as w')
+            ->leftJoin('affiliate_users as u', 'u.id', '=', 'w.affiliate_id')
+            ->select('w.id', 'w.affiliate_id', 'w.amount', 'w.status', 'w.bank_account', 'w.created_at', 'u.name', 'u.referral_code');
+    }
+
+    private function decorateWithdrawal($row)
+    {
+        $bank = is_string($row->bank_account) ? (json_decode($row->bank_account, true) ?: []) : (array) $row->bank_account;
+        $number = (string) ($bank['account_number'] ?? '');
+
+        $row->bank_name = $bank['bank_name'] ?? '-';
+        $row->account_number = $number;
+        $row->account_masked = $number !== '' ? '····' . substr($number, -4) : '';
+        $row->account_name = $bank['account_name'] ?? '-';
+        $row->amount = (float) $row->amount;
+
+        return $row;
+    }
+
+    private function csv(string $filename, array $header, array $rows)
+    {
+        return response()->streamDownload(function () use ($header, $rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
+            fputcsv($out, $header);
+            foreach ($rows as $row) {
+                // Cegah formula injection di Excel pada sel teks.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v, $row));
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}

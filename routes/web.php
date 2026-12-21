@@ -22,12 +22,16 @@ Route::post('/biolink/track', [App\Http\Controllers\LinkTreeController::class, '
 Route::group(['middleware' => ['auth']], function () {
     Route::get('/', [App\Http\Controllers\HomeController::class, 'index']);
     Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
-    Route::get('/affiliator-performance', [App\Http\Controllers\HomeController::class, 'affiliatePerformance'])->name('affiliator-performance');
     Route::get('/pendaftar', [App\Http\Controllers\HomeController::class, 'pendaftar'])->name('pendaftar');
     Route::get('/transaksi', [App\Http\Controllers\HomeController::class, 'transaksi'])->name('transaksi');
     Route::get('/saldo', [App\Http\Controllers\HomeController::class, 'saldo'])->name('saldo');
-    Route::get('/organization-perfomance', [App\Http\Controllers\HomeController::class, 'organizationPerformance'])->name('organization-perfomance');
-    Route::get('/free-to-perfomance', [App\Http\Controllers\HomeController::class, 'freeTryoutPerformance'])->name('free-to-perfomance');
+
+    // Admin (middleware admin: selain admin mendapat 403)
+    Route::middleware('admin')->group(function () {
+        Route::get('/admin', [App\Http\Controllers\AdminController::class, 'summary'])->name('admin.summary');
+        Route::get('/affiliator-performance', [App\Http\Controllers\AdminController::class, 'performance'])->name('affiliator-performance');
+        Route::get('/admin/penarikan', [App\Http\Controllers\AdminController::class, 'withdrawals'])->name('admin.withdrawals');
+    });
     
     Route::get('/dashboard', [App\Http\Controllers\AffiliatorDashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/data', [App\Http\Controllers\AffiliatorDashboardController::class, 'data'])->name('dashboard.data');
