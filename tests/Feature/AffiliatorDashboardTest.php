@@ -89,11 +89,7 @@ class AffiliatorDashboardTest extends TestCase
         $res->assertJsonPath('current.new_users', 2)       // a dan b
             ->assertJsonPath('current.tryout', 1)
             ->assertJsonPath('current.premium', 1)
-            ->assertJsonPath('current.points', 2 + 3 + 30)
-            ->assertJsonPath('current.tier', 1)
-            ->assertJsonPath('current.percent', 20)
-            ->assertJsonPath('current.komisi', 40000)       // 200.000 x 20%
-            ->assertJsonPath('current.points_to_next', 150 - 35)
+            ->assertJsonPath('current.komisi', 50000)       // 200.000 x commission_rate 25%
             ->assertJsonPath('previous.new_users', 1)       // e
             ->assertJsonPath('funnel.visits', 3)
             ->assertJsonPath('funnel.visitors', 2)
