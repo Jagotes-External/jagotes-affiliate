@@ -255,4 +255,24 @@ class AdminPagesTest extends TestCase
             $this->actingAs($admin)->getJson(route('admin.affiliator-dashboard.data', ['code' => $code, 'start_date' => '2026-12-01', 'end_date' => '2026-12-31']))->assertStatus(404);
         }
     }
+
+    public function test_kode_referral_beda_huruf_dan_spasi_tetap_dihitung()
+    {
+        // Pembeli mengetik kode huruf kecil / dengan spasi; dashboard affiliator (SQL "=") menghitungnya,
+        // jadi tabel admin juga harus menghitungnya.
+        DB::table('affiliate_commissions')->insert([
+            ['source' => 'affiliate_code', 'source_id' => 'rina', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2026-12-08 09:00:00'],
+            ['source' => 'affiliate_code', 'source_id' => 'RINA ', 'revenue' => 40000, 'commission_rate' => 25, 'paid_at' => '2026-12-09 09:00:00'],
+        ]);
+        DB::table('users')->insert(['referenced_by' => 'Rina', 'created_at' => '2026-12-10 10:00:00']);
+
+        $admin = $this->admin();
+        $row = $this->actingAs($admin)->get(route('affiliator-performance'))->assertOk()
+            ->viewData('rows')->keyBy('referral_code')['RINA'];
+
+        $this->assertSame(3, $row->beli);                       // 200.000 + 100.000 + 40.000
+        $this->assertEquals(340000, $row->omset);
+        $this->assertSame(85000, $row->komisi);
+        $this->assertSame(3, $row->pendaftar);                  // 2 sebelumnya + 'Rina'
+    }
 }
