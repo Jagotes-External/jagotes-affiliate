@@ -2,15 +2,58 @@
 @section('css')
 <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.10.21/css/dataTables.bootstrap4.min.css">
 <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/fixedheader/3.1.7/css/fixedHeader.bootstrap4.min.css">
-<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
 
 @stop
 @section('content')
 <div class="pagetitle">
     <h1>Transaksi</h1>
-    
 </div><!-- End Page Title -->
 <section class="section">
+    <div class="row">
+        <div class="col-12 mb-3">
+            <form method="GET" action="{{ route('transaksi') }}" class="d-flex align-items-center gap-2" id="formBulan">
+                @if($prevMonth)
+                    <a class="btn btn-outline-secondary" href="{{ route('transaksi', ['bulan' => $prevMonth]) }}" title="Bulan sebelumnya">&lsaquo;</a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary" disabled>&lsaquo;</button>
+                @endif
+                <select name="bulan" class="form-select w-auto" onchange="this.form.submit()" aria-label="Pilih bulan">
+                    @foreach($months as $value => $label)
+                        <option value="{{ $value }}" @selected($value === $selected)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @if($nextMonth)
+                    <a class="btn btn-outline-secondary" href="{{ route('transaksi', ['bulan' => $nextMonth]) }}" title="Bulan berikutnya">&rsaquo;</a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary" disabled>&rsaquo;</button>
+                @endif
+                <noscript><button class="btn btn-primary">Tampilkan</button></noscript>
+            </form>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h6 class="card-title pb-1">Total Transaksi</h6>
+                <h3 id="sumTrx">{{ number_format($summary['total_transaksi'], 0, ',', '.') }}</h3>
+                <span class="text-muted small">{{ $selectedLabel }}</span>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h6 class="card-title pb-1">Penjualan Bersih</h6>
+                <h3 id="sumRevenue">@money($summary['penjualan_bersih'])</h3>
+                <span class="text-muted small">{{ $selectedLabel }}</span>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card"><div class="card-body">
+                <h6 class="card-title pb-1">Total Komisi</h6>
+                <h3 id="sumKomisi">@money($summary['total_komisi'])</h3>
+                <span class="text-muted small">{{ $selectedLabel }}</span>
+            </div></div>
+        </div>
+    </div>
     <div class="row">
         <div class="col-lg-12">
             <div class="card">
@@ -53,35 +96,3 @@
     </div>
 </section>
 @stop
-@section('js')
-<script src="https://code.jquery.com/jquery-3.5.1.js"></script>
-<script src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
-<script>
-    var start = moment().subtract(1, 'days').day(1);
-    var end = moment();
-
-    $('#reportrange span').html(start.format('MMMM D, YYYY') + ' - ' + end.format('MMMM D, YYYY'));
-    $('#reportrange').daterangepicker({
-        startDate: start,
-        endDate: end,
-        ranges: {
-            'Minggu Ini': [moment().subtract(1, 'days').day(1), moment()],
-            'Minggu Lalu': [moment().subtract(7, 'days').day(1), moment().subtract(7, 'days').day(7)],
-            'Bulan Ini': [moment().startOf('month'), moment()],
-            'Bulan Lalu': [moment().subtract(1, 'months').startOf('month'), moment().subtract(1, 'months').endOf('month')],
-            'Hari Ini': [moment(), moment()],
-            'Kemarin': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
-            // 'LifeTime': [moment("20210101", "YYYYMMDD"), moment()],        
-
-        }
-    }, getData);
-
-    function getData(){
-        $('#reportrange span').html(start.format('MMMM D, YYYY') + ' - ' + end.format('MMMM D, YYYY'));
-        new_start = start;
-        new_end = end;
-    }
-
-</script>
-@endsection

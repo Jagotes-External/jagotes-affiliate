@@ -60,15 +60,41 @@ class HomeController extends Controller
 
     public function transaksi(Request $request)
     {
-        $data =  app('App\Http\Controllers\DataController')
-            ->getSalesData(null, \Carbon\Carbon::today());
-
-        foreach($data as $e){
-            $e->komisi = $e->revenue *$e->commission_rate /100;
-            
+        // Default: bulan berjalan. Format ?bulan=YYYY-MM; nilai tidak valid atau di masa depan kembali ke bulan ini.
+        $now = \Carbon\Carbon::now()->startOfMonth();
+        $month = $now->copy();
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('bulan'))) {
+            $picked = \Carbon\Carbon::createFromFormat('Y-m-d', $request->query('bulan') . '-01')->startOfDay();
+            if ($picked->lte($now) && $picked->year >= 2024) {
+                $month = $picked;
+            }
         }
 
-        return view('transaksi')->with(compact('data'));
+        $data = app('App\Http\Controllers\DataController')
+            ->getSalesData($month->toDateString(), $month->copy()->endOfMonth()->toDateString());
+
+        foreach ($data as $e) {
+            $e->komisi = $e->revenue * $e->commission_rate / 100;
+        }
+
+        $summary = [
+            'total_transaksi' => $data->count(),
+            'penjualan_bersih' => $data->sum('revenue'),
+            'total_komisi' => (int) ceil($data->sum('komisi')),
+        ];
+
+        $months = [];
+        for ($m = $now->copy(); $m->year >= 2024; $m->subMonth()) {
+            $months[$m->format('Y-m')] = $m->locale('id')->translatedFormat('F Y');
+        }
+
+        $selected = $month->format('Y-m');
+        $selectedLabel = $months[$selected];
+        $prev = $month->copy()->subMonth();
+        $prevMonth = $prev->year >= 2024 ? $prev->format('Y-m') : null;
+        $nextMonth = $month->lt($now) ? $month->copy()->addMonth()->format('Y-m') : null;
+
+        return view('transaksi')->with(compact('data', 'summary', 'months', 'selected', 'selectedLabel', 'prevMonth', 'nextMonth'));
     }
 
     public function saldo(Request $request)
