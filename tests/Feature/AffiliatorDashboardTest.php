@@ -120,4 +120,24 @@ class AffiliatorDashboardTest extends TestCase
             ->assertSee('bio.jagotes.id/u/RINA/cpns')
             ->assertSee('Desember 2026');
     }
+
+    public function test_saldo_menghitung_hari_terakhir_rentang_penuh_sampai_23_59()
+    {
+        \Carbon\Carbon::setTestNow('2026-12-21 12:00:00');
+        $u = $this->affiliator();
+
+        DB::table('affiliate_commissions')->insert([
+            ['source_id' => 'RINA', 'transaction_ref' => 'A', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2026-11-30 23:30:00'], // tersedia (akhir bulan lalu)
+            ['source_id' => 'RINA', 'transaction_ref' => 'B', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2026-12-31 23:30:00'], // pending (akhir bulan ini)
+            ['source_id' => 'RINA', 'transaction_ref' => 'C', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2027-01-01 00:00:00'], // di luar
+            ['source_id' => 'LAIN', 'transaction_ref' => 'D', 'revenue' => 100000, 'commission_rate' => 25, 'paid_at' => '2026-12-05 10:00:00'],
+        ]);
+        DB::table('affiliate_withdrawals')->insert(['affiliate_id' => $u->id, 'amount' => 5000]);
+
+        $res = $this->actingAs($u)->getJson(route('dashboard.data', ['start_date' => '2026-12-01', 'end_date' => '2026-12-10']))->assertOk();
+        $res->assertJsonPath('saldo.tersedia', 20000)   // 25.000 - penarikan 5.000
+            ->assertJsonPath('saldo.pending', 25000);
+
+        \Carbon\Carbon::setTestNow();
+    }
 }

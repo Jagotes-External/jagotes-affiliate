@@ -19,6 +19,18 @@ class DataController extends Controller
         return ['users.id', '=', 0]; 
     }
 
+    /**
+     * Ubah rentang tanggal inklusif (Y-m-d) menjadi batas datetime sehingga
+     * kolom bisa memakai index (hindari DATE(kolom) pada WHERE).
+     */
+    private function dayRange($start, $end): array
+    {
+        return [
+            \Carbon\Carbon::parse($start)->startOfDay()->toDateTimeString(),
+            \Carbon\Carbon::parse($end)->endOfDay()->toDateTimeString(),
+        ];
+    }
+
     private function sales_q()
     {
         if (auth()->check()) {
@@ -50,7 +62,7 @@ class DataController extends Controller
 
         $data = \DB::table('users')
                 ->where([$this->q()])
-                ->whereBetween(\DB::raw('DATE(created_at)'), [$start_date, $end_date])
+                ->whereBetween('created_at', $this->dayRange($start_date, $end_date))
                 ->count();
 
         return $data;
@@ -74,7 +86,7 @@ class DataController extends Controller
 
         $data = \DB::table('affiliate_commissions')
             ->where([$this->sales_q()])
-            ->whereBetween(\DB::raw('DATE(paid_at)'), [$start_date, $end_date])
+            ->whereBetween('paid_at', $this->dayRange($start_date, $end_date))
             ->count();
 
         return $data;
@@ -90,7 +102,7 @@ class DataController extends Controller
                 ->join('users', 'transactions.user_id', 'users.user_id')
                 ->join('multi_tenant_products', 'product_id', 'multi_tenant_products.id')
                 ->where([$this->sales_q()])
-                ->whereBetween(\DB::raw('DATE(transactions.paid_at)'), [$start_date, $end_date])
+                ->whereBetween('transactions.paid_at', $this->dayRange($start_date, $end_date))
                 ->selectRaw('users.user_id, user_name, telp, email, product_type, multi_tenant_products.name as product_name,
                     amount, fee_amount, revenue, payment_channel, commission_rate, affiliate_commissions.source, source_id, transactions.paid_at')
                 ->orderBy('transactions.paid_at', 'DESC')
@@ -106,7 +118,7 @@ class DataController extends Controller
 
         $commission = \DB::table('affiliate_commissions')
             ->where([$this->sales_q()])
-            ->whereBetween(\DB::raw('DATE(paid_at)'), [$start_date, $end_date])
+            ->whereBetween('paid_at', $this->dayRange($start_date, $end_date))
             ->sum(\DB::raw('revenue * commission_rate /100'));
 
         return ceil($commission);
@@ -156,7 +168,7 @@ class DataController extends Controller
                 SUM(IF(a.paid_at IS NOT NULL, COALESCE(a.amount, 0), 0)) as omset
             ')
             ->where('amount', '>', 0)
-            ->whereBetween(\DB::raw('DATE(a.created_at)'), [$start_date, $end_date])
+            ->whereBetween('a.created_at', $this->dayRange($start_date, $end_date))
             ->groupBy(\DB::raw('DATE(a.created_at)'), 'tenant_site_id');
 
         $sq2 = \DB::table('users')
@@ -165,7 +177,7 @@ class DataController extends Controller
                 tenant,
                 COUNT(*) as registered_users
             ')
-            ->whereBetween(\DB::raw('DATE(created_at)'), [$start_date, $end_date])
+            ->whereBetween('created_at', $this->dayRange($start_date, $end_date))
             ->groupBy(\DB::raw('DATE(created_at)'), 'tenant');
 
         $data = \DB::table('calendar_dates as c')
@@ -227,18 +239,18 @@ class DataController extends Controller
     {
         $premium = \DB::table('affiliate_commissions')
             ->where([$this->sales_q()])
-            ->whereBetween(\DB::raw('DATE(paid_at)'), [$request->start_date, $request->end_date])
+            ->whereBetween('paid_at', $this->dayRange($request->start_date, $request->end_date))
             ->count();
 
         $tryout = \DB::table('users')
             ->where([$this->q()])
-            ->whereBetween(\DB::raw('DATE(last_tryout_at)'), [$request->start_date, $request->end_date])
+            ->whereBetween('last_tryout_at', $this->dayRange($request->start_date, $request->end_date))
             ->whereNull('premium_until')
             ->count();
 
         $new_users = \DB::table('users')
             ->where([$this->q()])            
-            ->whereBetween(\DB::raw('DATE(created_at)'), [$request->start_date, $request->end_date])
+            ->whereBetween('created_at', $this->dayRange($request->start_date, $request->end_date))
             ->whereNull('premium_until')
             ->count();
 
@@ -246,7 +258,7 @@ class DataController extends Controller
         // Komisi aktual: sama dengan halaman Saldo/Transaksi (commission_rate dikunci backend per transaksi).
         $komisi = (int) ceil(\DB::table('affiliate_commissions')
             ->where([$this->sales_q()])
-            ->whereBetween(\DB::raw('DATE(paid_at)'), [$request->start_date, $request->end_date])
+            ->whereBetween('paid_at', $this->dayRange($request->start_date, $request->end_date))
             ->sum(\DB::raw('revenue * commission_rate / 100')));
 
         return response()->json(compact('premium','tryout','new_users','komisi'));
