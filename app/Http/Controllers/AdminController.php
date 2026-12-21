@@ -119,7 +119,7 @@ class AdminController extends Controller
         [$availableByCode, $withdrawnByAff] = $this->balances();
         $saldoTersedia = 0;
         foreach ($this->affiliatorsQuery()->get() as $a) {
-            $saldoTersedia += max(0, (float) ($availableByCode[$a->referral_code] ?? 0) - (float) ($withdrawnByAff[$a->id] ?? 0));
+            $saldoTersedia += max(0, (float) ($availableByCode[$this->key($a->referral_code)] ?? 0) - (float) ($withdrawnByAff[$a->id] ?? 0));
         }
 
         return view('admin.withdrawals', [
@@ -195,13 +195,17 @@ class AdminController extends Controller
     {
         $cutoff = Carbon::now()->startOfMonth();
 
-        $available = DB::table('affiliate_commissions')
+        $available = [];
+        $rows = DB::table('affiliate_commissions')
             ->where('paid_at', '<', $cutoff)
             ->groupBy('source_id')
             ->selectRaw('source_id, SUM(revenue * commission_rate / 100) as komisi')
-            ->pluck('komisi', 'source_id')
-            ->map(fn ($v) => ceil($v))
-            ->all();
+            ->get();
+        foreach ($rows as $row) {
+            $k = $this->key($row->source_id);
+            $available[$k] = ($available[$k] ?? 0) + $row->komisi;
+        }
+        $available = array_map(fn ($v) => ceil($v), $available);
 
         $withdrawn = DB::table('affiliate_withdrawals')
             ->groupBy('affiliate_id')
@@ -217,25 +221,36 @@ class AdminController extends Controller
     {
         $affiliators = $this->affiliatorsQuery()->get();
 
-        $commissions = DB::table('affiliate_commissions')
+        // Kunci dinormalkan (huruf kecil, tanpa spasi tepi) karena MySQL membandingkan `=` tanpa
+        // membedakan huruf besar/kecil, sedangkan kode referral pada source_id bisa diketik pembeli.
+        // Tanpa ini, baris dengan huruf berbeda hilang dari tabel padahal masuk ke dashboard affiliator.
+        $commissions = [];
+        $commRows = DB::table('affiliate_commissions')
             ->whereBetween('paid_at', [$start, $end])
             ->groupBy('source_id')
             ->selectRaw('source_id, COUNT(*) as beli, SUM(revenue) as omset, SUM(revenue * commission_rate / 100) as komisi')
-            ->get()->keyBy('source_id');
+            ->get();
+        foreach ($commRows as $row) {
+            $k = $this->key($row->source_id);
+            $commissions[$k] ??= (object) ['beli' => 0, 'omset' => 0, 'komisi' => 0];
+            $commissions[$k]->beli += $row->beli;
+            $commissions[$k]->omset += $row->omset;
+            $commissions[$k]->komisi += $row->komisi;
+        }
 
-        $registered = DB::table('users')
+        $registered = $this->countByKey(DB::table('users')
             ->whereNotNull('referenced_by')
             ->whereBetween('created_at', [$start, $end])
             ->groupBy('referenced_by')
-            ->selectRaw('referenced_by, COUNT(*) as n')
-            ->pluck('n', 'referenced_by');
+            ->selectRaw('referenced_by as k, COUNT(*) as n')
+            ->get());
 
-        $visits = DB::table('linktree_events')
+        $visits = $this->countByKey(DB::table('linktree_events')
             ->where('event_type', 'page_view')
             ->whereBetween('event_date', [$start->toDateString(), $end->toDateString()])
             ->groupBy('affiliator_id')
-            ->selectRaw('affiliator_id, COUNT(*) as n')
-            ->pluck('n', 'affiliator_id');
+            ->selectRaw('affiliator_id as k, COUNT(*) as n')
+            ->get());
 
         $withdrawnPeriod = DB::table('affiliate_withdrawals')
             ->whereBetween('created_at', [$start, $end])
@@ -247,10 +262,11 @@ class AdminController extends Controller
 
         return $affiliators->map(function ($a) use ($commissions, $registered, $visits, $withdrawnPeriod, $available, $withdrawnAll) {
             $code = $a->referral_code;
-            $c = $commissions->get($code);
+            $k = $this->key($code);
+            $c = $commissions[$k] ?? null;
             $beli = (int) ($c->beli ?? 0);
-            $kunjungan = (int) ($visits[$code] ?? 0);
-            $pendaftar = (int) ($registered[$code] ?? 0);
+            $kunjungan = (int) ($visits[$k] ?? 0);
+            $pendaftar = (int) ($registered[$k] ?? 0);
 
             return (object) [
                 'id' => $a->id,
@@ -263,13 +279,31 @@ class AdminController extends Controller
                 'omset' => (float) ($c->omset ?? 0),
                 'komisi' => (int) ceil($c->komisi ?? 0),
                 'penarikan' => (float) ($withdrawnPeriod[$a->id] ?? 0),
-                'saldo' => (float) ($available[$code] ?? 0) - (float) ($withdrawnAll[$a->id] ?? 0),
+                'saldo' => (float) ($available[$k] ?? 0) - (float) ($withdrawnAll[$a->id] ?? 0),
                 'aktif' => $pendaftar > 0 || $beli > 0,
             ];
         })->values();
     }
 
     /** Penarikan milik affiliator (role affiliator, is_show_to_admin = 1) (tanpa kolom terpilih, untuk agregat). */
+    /** Kunci pencocokan kode referral: huruf kecil dan tanpa spasi tepi. */
+    private function key($code): string
+    {
+        return strtolower(trim((string) $code));
+    }
+
+    /** Jumlahkan hasil agregat (kolom k, n) per kunci yang sudah dinormalkan. */
+    private function countByKey($rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $k = $this->key($row->k);
+            $out[$k] = ($out[$k] ?? 0) + $row->n;
+        }
+
+        return $out;
+    }
+
     private function withdrawalBase()
     {
         return DB::table('affiliate_withdrawals as w')
