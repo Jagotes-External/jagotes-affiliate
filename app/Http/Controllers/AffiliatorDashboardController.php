@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  *  - user baru   : users.referenced_by = kode, created_at di periode, premium_until kosong
  *  - ikut tryout : users.referenced_by = kode, last_tryout_at di periode, premium_until kosong
  *  - beli premium: baris affiliate_commissions (source_id = kode) dengan paid_at di periode
- *  - poin        : user baru + tryout x 3 + premium x 30
+ *  - komisi      : SUM(revenue x commission_rate / 100), sama dengan halaman Saldo dan Transaksi
  * Bedanya, filter tanggal memakai rentang (>= awal, < akhir + 1 hari), bukan DATE(kolom),
  * supaya indeks terpakai.
  */
@@ -103,28 +103,14 @@ class AffiliatorDashboardController extends Controller
 
         $premium = (clone $commissions)->count();
         $revenue = (float) (clone $commissions)->sum('revenue');
-
-        $points = $newUsers + $tryout * 3 + $premium * 30;
-
-        if ($points < 150) {
-            $tier = 1; $percent = 20; $next = 150;
-        } elseif ($points < 300) {
-            $tier = 2; $percent = 25; $next = 300;
-        } else {
-            $tier = 3; $percent = 30; $next = null;
-        }
+        $komisi = (int) ceil((clone $commissions)->sum(DB::raw('revenue * commission_rate / 100')));
 
         return [
             'new_users' => $newUsers,
             'tryout' => $tryout,
             'premium' => $premium,
             'revenue' => $revenue,
-            'points' => $points,
-            'tier' => $tier,
-            'percent' => $percent,
-            'next_tier_points' => $next,
-            'points_to_next' => $next === null ? null : $next - $points,
-            'komisi' => (int) ceil($revenue * $percent / 100),
+            'komisi' => $komisi,
         ];
     }
 
