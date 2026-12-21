@@ -31,15 +31,9 @@ class AdminController extends Controller
         $totalAffiliator = $rows->count();
         $aktif = $rows->where('aktif', true)->count();
 
-        $viaAffiliate = DB::table('affiliate_commissions')
-            ->whereIn('source', ['affiliate_code', 'affiliate_link'])
-            ->whereBetween('paid_at', [$start, $end])
-            ->selectRaw('COUNT(*) as trx, COALESCE(SUM(revenue),0) as omset, COALESCE(SUM(revenue * commission_rate / 100),0) as komisi')
-            ->first();
-
-        $penarikan = DB::table('affiliate_withdrawals')
-            ->whereBetween('created_at', [$start, $end])
-            ->selectRaw('COUNT(*) as n, COALESCE(SUM(amount),0) as total')
+        $penarikan = $this->withdrawalBase()
+            ->whereBetween('w.created_at', [$start, $end])
+            ->selectRaw('COUNT(*) as n, COALESCE(SUM(w.amount),0) as total')
             ->first();
 
         $terbaru = $this->withdrawalQuery()->orderBy('w.created_at', 'desc')->limit(5)->get()
@@ -50,9 +44,9 @@ class AdminController extends Controller
             'selected' => $selected,
             'label' => $label,
             'kpi' => [
-                'omset' => (float) $viaAffiliate->omset,
-                'komisi' => (int) ceil($viaAffiliate->komisi),
-                'trx' => (int) $viaAffiliate->trx,
+                'omset' => (float) $rows->sum('omset'),
+                'komisi' => (int) $rows->sum('komisi'),
+                'trx' => (int) $rows->sum('beli'),
                 'pendaftar' => (int) $rows->sum('pendaftar'),
                 'aktif' => $aktif,
                 'total_affiliator' => $totalAffiliator,
@@ -180,12 +174,15 @@ class AdminController extends Controller
         ];
     }
 
+    /**
+     * Hanya role affiliator yang ditampilkan ke admin (is_show_to_admin = 1). Omset, komisi, dan
+     * jumlah di halaman admin dihitung dari kelompok ini saja.
+     */
     private function affiliatorsQuery()
     {
         return DB::table('affiliate_users')
-            ->where(function ($q) {
-                $q->whereNull('role')->orWhereNotIn('role', ['admin', 'partner']);
-            })
+            ->where('role', 'affiliator')
+            ->where('is_show_to_admin', 1)
             ->whereNotNull('referral_code')
             ->select('id', 'name', 'referral_code');
     }
@@ -272,10 +269,18 @@ class AdminController extends Controller
         })->values();
     }
 
-    private function withdrawalQuery()
+    /** Penarikan milik affiliator (role affiliator, is_show_to_admin = 1) (tanpa kolom terpilih, untuk agregat). */
+    private function withdrawalBase()
     {
         return DB::table('affiliate_withdrawals as w')
-            ->leftJoin('affiliate_users as u', 'u.id', '=', 'w.affiliate_id')
+            ->join('affiliate_users as u', 'u.id', '=', 'w.affiliate_id')
+            ->where('u.role', 'affiliator')
+            ->where('u.is_show_to_admin', 1);
+    }
+
+    private function withdrawalQuery()
+    {
+        return $this->withdrawalBase()
             ->select('w.id', 'w.affiliate_id', 'w.amount', 'w.status', 'w.bank_account', 'w.created_at', 'u.name', 'u.referral_code');
     }
 
