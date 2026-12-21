@@ -192,6 +192,7 @@ class AdminPagesTest extends TestCase
             ['source' => 'affiliate_link', 'source_id' => 'NOROLE', 'revenue' => 700000, 'commission_rate' => 25, 'paid_at' => '2026-12-06 09:00:00'],
         ]);
         DB::table('affiliate_withdrawals')->insert([
+            ['id' => 'wid-3', 'affiliate_id' => $legacy->id, 'amount' => 55000, 'status' => 'PENDING', 'created_at' => '2026-12-18 11:00:00', 'updated_at' => '2026-12-18 11:00:00', 'bank_account' => '{}'],
             ['id' => 'wid-2', 'affiliate_id' => $hidden->id, 'amount' => 77000, 'status' => 'PENDING', 'created_at' => '2026-12-18 10:00:00', 'updated_at' => '2026-12-18 10:00:00', 'bank_account' => '{}'],
         ]);
 

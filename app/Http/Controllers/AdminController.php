@@ -269,11 +269,12 @@ class AdminController extends Controller
         })->values();
     }
 
-    /** Penarikan milik affiliator yang ditampilkan ke admin (tanpa kolom terpilih, untuk agregat). */
+    /** Penarikan milik affiliator (role affiliator, is_show_to_admin = 1) (tanpa kolom terpilih, untuk agregat). */
     private function withdrawalBase()
     {
         return DB::table('affiliate_withdrawals as w')
             ->join('affiliate_users as u', 'u.id', '=', 'w.affiliate_id')
+            ->where('u.role', 'affiliator')
             ->where('u.is_show_to_admin', 1);
     }
 
