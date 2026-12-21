@@ -48,16 +48,14 @@
 <div class="col-xxl-4 col-md-12">
     <div class="card info-card revenue-card">
         <div class="card-body">
-            <h5 class="card-title">Tier & Komisi Performa</h5>
+            <h5 class="card-title">Komisi</h5>
             <div class="d-flex align-items-center">
-                <div class="card-icon rounded-circle d-flex align-items-center justify-content-center" style="color: #ffc107; background-color: #fff8e1;">
-                    <i class="bi bi-star-fill"></i>
+                <div class="card-icon rounded-circle d-flex align-items-center justify-content-center" style="color: #198754; background-color: #e8f5ee;">
+                    <i class="bi bi-cash-coin"></i>
                 </div>
                 <div class="ps-3">
-                    <h6 id="tier">Tier -</h6>
-                    <span class="text-muted small pt-2 d-block">Total Poin: <strong id="total_point">-</strong></span>
-                    <span class="text-muted small pt-1 d-block">Bagi Hasil: <strong id="percent_komisi" class="text-success">-</strong></span>
-                    <span class="text-muted small pt-1 d-block">Estimasi Komisi: <strong id="komisi" class="text-primary">-</strong></span>
+                    <h6 id="komisi" class="text-primary">-</h6>
+                    <span class="text-muted small pt-1 d-block">Komisi dari penjualan di periode ini</span>
                 </div>
             </div>
         </div>
@@ -66,22 +64,19 @@
 <div class="col-xxl-8 col-md-12">
     <div class="card info-card">
         <div class="card-body">
-            <h5 class="card-title">Rincian Performa Bulan Ini</h5>
+            <h5 class="card-title">Rincian Performa Periode Ini</h5>
             <div class="row text-center mt-3">
                 <div class="col-4 border-end">
                     <h6 class="text-muted mb-1" style="font-size: 0.9rem;">User Baru</h6>
                     <h4 id="new_users" class="fw-bold text-primary">-</h4>
-                    <span class="badge bg-light text-dark">x1 Poin</span>
                 </div>
                 <div class="col-4 border-end">
                     <h6 class="text-muted mb-1" style="font-size: 0.9rem;">Ikut Tryout</h6>
                     <h4 id="tryout" class="fw-bold text-success">-</h4>
-                    <span class="badge bg-light text-dark">x3 Poin</span>
                 </div>
                 <div class="col-4">
                     <h6 class="text-muted mb-1" style="font-size: 0.9rem;">Beli Premium</h6>
                     <h4 id="premium" class="fw-bold text-warning">-</h4>
-                    <span class="badge bg-light text-dark">x30 Poin</span>
                 </div>
             </div>
         </div>
@@ -104,14 +99,10 @@
           },
           success: function(data) {
             // Memasukkan data JSON ke dalam elemen HTML
-              $('#tier').html('Tier ' + data.tier);
-              $('#total_point').html(data.total_point);
-              
               $('#new_users').html(data.new_users);
               $('#tryout').html(data.tryout);
               $('#premium').html(data.premium);
-              $('#percent_komisi').html(data.percent_komisi + "%");
-              $('#jumlah_komisi').html(rupiah(data.komisi));
+              $('#komisi').html(rupiah(data.komisi));
           },
           error: function(xhr, status, error) {
             console.error('Error:', error);
