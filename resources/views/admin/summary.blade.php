@@ -73,7 +73,7 @@
                     @endforelse
                     </tbody>
                 </table>
-                <a href="{{ route('admin.withdrawals', ['periode' => $selected]) }}">Lihat semua &rarr;</a>
+                <a href="{{ route('admin.withdrawals') }}">Lihat semua &rarr;</a>
             </div></div>
         </div>
     </div>

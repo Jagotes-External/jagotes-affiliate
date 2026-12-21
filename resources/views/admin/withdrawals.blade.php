@@ -5,17 +5,15 @@
     <p class="text-muted small mb-0">Riwayat permintaan penarikan semua affiliator. Hanya untuk dipantau, tanpa persetujuan.</p>
 </div>
 <section class="section">
-    @php
-        $statusOptions = ['semua' => 'Semua'];
-        foreach ($statuses as $s) { $statusOptions[$s] = ucfirst(strtolower($s)); }
-    @endphp
-    @include('admin._period', ['routeName' => 'admin.withdrawals', 'csvRoute' => true, 'statusOptions' => $statusOptions])
+    <div class="d-flex justify-content-end mb-3">
+        <a class="btn btn-outline-secondary" href="{{ route('admin.withdrawals', ['export' => 'csv']) }}">Ekspor CSV</a>
+    </div>
 
     <div class="row">
         <div class="col-md-6 col-xl-3"><div class="card"><div class="card-body">
             <h6 class="card-title pb-1">Total ditarik</h6>
             <h3>@money($summary['total'])</h3>
-            <span class="text-muted small">{{ $label }}</span>
+            <span class="text-muted small">Semua waktu</span>
         </div></div></div>
         <div class="col-md-6 col-xl-3"><div class="card"><div class="card-body">
             <h6 class="card-title pb-1">Jumlah permintaan</h6>

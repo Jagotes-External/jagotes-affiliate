@@ -97,19 +97,12 @@ class AdminController extends Controller
 
     public function withdrawals(Request $request)
     {
-        [$periods, $selected, $start, $end, $label] = $this->period($request);
-
-        $statuses = DB::table('affiliate_withdrawals')->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')->all();
-        $status = in_array($request->query('status'), $statuses, true) ? $request->query('status') : 'semua';
-
-        $query = $this->withdrawalQuery()->whereBetween('w.created_at', [$start, $end]);
-        if ($status !== 'semua') {
-            $query->where('w.status', $status);
-        }
-        $rows = $query->orderBy('w.created_at', 'desc')->get()->map(fn ($r) => $this->decorateWithdrawal($r));
+        // Semua riwayat penarikan (tanpa filter periode/status).
+        $rows = $this->withdrawalQuery()->orderBy('w.created_at', 'desc')->get()
+            ->map(fn ($r) => $this->decorateWithdrawal($r));
 
         if ($request->query('export') === 'csv') {
-            return $this->csv('penarikan-saldo-' . $selected . '.csv',
+            return $this->csv('penarikan-saldo.csv',
                 ['Tanggal', 'Affiliator', 'Kode', 'Bank', 'No. Rekening', 'Atas Nama', 'Jumlah', 'Status'],
                 $rows->map(fn ($r) => [$r->created_at, $r->name, $r->referral_code, $r->bank_name, $r->account_number, $r->account_name, $r->amount, $r->status])->all());
         }
@@ -123,11 +116,6 @@ class AdminController extends Controller
         }
 
         return view('admin.withdrawals', [
-            'periods' => $periods,
-            'selected' => $selected,
-            'label' => $label,
-            'statuses' => $statuses,
-            'status' => $status,
             'rows' => $rows,
             'summary' => [
                 'total' => $rows->sum('amount'),
