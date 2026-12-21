@@ -128,6 +128,32 @@ class AdminController extends Controller
         ]);
     }
 
+    // ------------------------------------------------------------------ Saldo belum ditarik
+
+    /**
+     * Daftar affiliator beserta sisa saldo (saldo tersedia = komisi sampai akhir bulan lalu dikurangi
+     * seluruh penarikan, sama dengan "Bisa ditarik" di dashboard affiliator). Hanya saldo > 0.
+     */
+    public function unwithdrawn(Request $request)
+    {
+        [$availableByCode, $withdrawnByAff] = $this->balances();
+
+        $rows = $this->affiliatorsQuery()->get()->map(function ($a) use ($availableByCode, $withdrawnByAff) {
+            return (object) [
+                'name' => $a->name,
+                'referral_code' => $a->referral_code,
+                'saldo' => (float) ($availableByCode[$this->key($a->referral_code)] ?? 0) - (float) ($withdrawnByAff[$a->id] ?? 0),
+            ];
+        })->filter(fn ($r) => $r->saldo > 0)->sortByDesc('saldo')->values();
+
+        if ($request->query('export') === 'csv') {
+            return $this->csv('saldo-belum-ditarik.csv', ['Nama', 'Kode', 'Sisa Saldo'],
+                $rows->map(fn ($r) => [$r->name, $r->referral_code, $r->saldo])->all());
+        }
+
+        return view('admin.balances', ['rows' => $rows, 'total' => $rows->sum('saldo')]);
+    }
+
     // ------------------------------------------------------------------ Helper
 
     /**

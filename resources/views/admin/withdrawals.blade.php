@@ -5,7 +5,8 @@
     <p class="text-muted small mb-0">Riwayat permintaan penarikan semua affiliator. Hanya untuk dipantau, tanpa persetujuan.</p>
 </div>
 <section class="section">
-    <div class="d-flex justify-content-end mb-3">
+    <div class="d-flex justify-content-between mb-3">
+        <a class="btn btn-outline-primary" href="{{ route('admin.balances') }}">Saldo belum ditarik</a>
         <a class="btn btn-outline-secondary" href="{{ route('admin.withdrawals', ['export' => 'csv']) }}">Ekspor CSV</a>
     </div>
 

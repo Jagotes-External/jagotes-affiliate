@@ -399,4 +399,35 @@ class AdminPagesTest extends TestCase
         $codes = $this->actingAs($super)->get(route('affiliator-performance'))->viewData('rows')->pluck('referral_code')->all();
         $this->assertNotContains('SUP', $codes);
     }
+
+    public function test_saldo_belum_ditarik_hanya_affiliator_dengan_saldo()
+    {
+        $this->get(route('admin.balances'))->assertRedirect('/login');
+        // RINA: komisi Nov 25.000 dikurangi penarikan 10.000 = 15.000. DIMAS: 0 (tidak tampil).
+        // Komisi bulan berjalan (Des) belum termasuk saldo tersedia. Kode huruf kecil ikut dihitung.
+        DB::table('affiliate_commissions')->insert([
+            ['source' => 'affiliate_code', 'source_id' => 'rina', 'revenue' => 80000, 'commission_rate' => 25, 'paid_at' => '2026-10-10 09:00:00'], // +20.000
+        ]);
+        $hidden = $this->user('Tersembunyi', 'HIDE');
+        DB::table('affiliate_users')->where('id', $hidden->id)->update(['is_show_to_admin' => 0]);
+        DB::table('affiliate_commissions')->insert([
+            ['source' => 'affiliate_link', 'source_id' => 'HIDE', 'revenue' => 900000, 'commission_rate' => 25, 'paid_at' => '2026-10-10 09:00:00'],
+        ]);
+        // Penarikan melebihi komisi -> saldo minus, tidak tampil.
+        DB::table('affiliate_withdrawals')->insert(['id' => 'wid-x', 'affiliate_id' => $this->dimas->id, 'amount' => 1000, 'status' => 'PENDING',
+            'created_at' => '2026-12-01 10:00:00', 'updated_at' => '2026-12-01 10:00:00', 'bank_account' => '{}']);
+
+        $res = $this->actingAs($this->admin())->get(route('admin.balances'))->assertOk();
+        $rows = $res->viewData('rows');
+
+        $this->assertSame(['RINA'], $rows->pluck('referral_code')->all());
+        $this->assertEquals(35000, $rows->first()->saldo);      // 25.000 + 20.000 - 10.000
+        $this->assertEquals(35000, $res->viewData('total'));
+        $res->assertSee('Saldo Belum Ditarik')->assertDontSee('Tersembunyi');
+
+        $csv = $this->actingAs($this->admin())->get(route('admin.balances', ['export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Rina,RINA,35000', $csv);
+
+        $this->actingAs($this->rina)->get(route('admin.balances'))->assertStatus(403);
+    }
 }

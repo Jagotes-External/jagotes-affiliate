@@ -35,6 +35,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::post('/admin/affiliator', [App\Http\Controllers\AdminAffiliatorController::class, 'store'])->name('admin.affiliators.store');
         Route::get('/admin/affiliator/{code}/dashboard', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminIndex'])->name('admin.affiliator-dashboard');
         Route::get('/admin/affiliator/{code}/dashboard/data', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminData'])->name('admin.affiliator-dashboard.data');
+        Route::get('/admin/saldo', [App\Http\Controllers\AdminController::class, 'unwithdrawn'])->name('admin.balances');
         Route::get('/admin/penarikan', [App\Http\Controllers\AdminController::class, 'withdrawals'])->name('admin.withdrawals');
     });
     
