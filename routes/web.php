@@ -30,6 +30,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::middleware('admin')->group(function () {
         Route::get('/admin', [App\Http\Controllers\AdminController::class, 'summary'])->name('admin.summary');
         Route::get('/affiliator-performance', [App\Http\Controllers\AdminController::class, 'performance'])->name('affiliator-performance');
+        Route::get('/admin/affiliator/{code}/dashboard', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminIndex'])->name('admin.affiliator-dashboard');
+        Route::get('/admin/affiliator/{code}/dashboard/data', [App\Http\Controllers\AffiliatorDashboardController::class, 'adminData'])->name('admin.affiliator-dashboard.data');
         Route::get('/admin/penarikan', [App\Http\Controllers\AdminController::class, 'withdrawals'])->name('admin.withdrawals');
     });
     

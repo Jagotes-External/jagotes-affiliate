@@ -43,7 +43,7 @@
             <tbody>
             @foreach($rows as $r)
                 <tr>
-                    <td><a href="{{ url('/affiliator-profile/' . $r->referral_code) }}" target="_blank" rel="noopener noreferrer">{{ $r->name }}</a><br><span class="text-muted small">{{ $r->referral_code }}</span></td>
+                    <td><a href="{{ url('/affiliator-profile/' . $r->referral_code) }}" target="_blank" rel="noopener noreferrer">{{ $r->name }}</a><br><span class="text-muted small">{{ $r->referral_code }}</span> · <a class="small" href="{{ route('admin.affiliator-dashboard', $r->referral_code) }}">Lihat dashboard</a></td>
                     <td>{{ number_format($r->kunjungan, 0, ',', '.') }}</td>
                     <td>{{ number_format($r->pendaftar, 0, ',', '.') }}</td>
                     <td>{{ number_format($r->konversi, 1, ',', '.') }}%</td>

@@ -32,19 +32,7 @@ class AffiliatorDashboardController extends Controller
             return redirect()->route('home');
         }
 
-        $periods = DB::table('affiliate_time_dimensions')
-            ->where('start_date', '<', Carbon::now())
-            ->orderBy('start_date', 'desc')
-            ->get(['id', 'nama_periode', 'start_date', 'end_date']);
-
-        $code = auth()->user()->referral_code;
-
-        return view('page.dashboard.affiliator', [
-            'periods' => $periods,
-            'landingUrl' => 'https://bio.jagotes.id/u/' . $code . '/cpns',
-            'biolinkUrl' => 'https://bio.jagotes.id/u/' . $code,
-            'name' => auth()->user()->name,
-        ]);
+        return $this->page(auth()->user(), route('dashboard.data'), false);
     }
 
     public function data(Request $request)
@@ -53,12 +41,70 @@ class AffiliatorDashboardController extends Controller
             abort(403);
         }
 
+        return $this->payload($request, auth()->user());
+    }
+
+    /** Admin melihat dashboard seorang affiliator (read-only). Route dibatasi middleware admin. */
+    public function adminIndex(string $code)
+    {
+        $affiliator = $this->visibleAffiliator($code);
+
+        return $this->page($affiliator, route('admin.affiliator-dashboard.data', $affiliator->referral_code), true);
+    }
+
+    public function adminData(Request $request, string $code)
+    {
+        return $this->payload($request, $this->visibleAffiliator($code));
+    }
+
+    /** Hanya affiliator (role affiliator) yang ditampilkan ke admin; selain itu 404. */
+    private function visibleAffiliator(string $code)
+    {
+        abort_unless(auth()->check() && auth()->user()->role === 'admin', 403);
+
+        $affiliator = DB::table('affiliate_users')
+            ->where('referral_code', $code)
+            ->where('role', 'affiliator')
+            ->where('is_show_to_admin', 1)
+            ->first(['id', 'name', 'referral_code', 'role']);
+
+        abort_unless($affiliator, 404);
+
+        return $affiliator;
+    }
+
+    private function page($affiliator, string $dataUrl, bool $readOnly)
+    {
+        $periods = DB::table('affiliate_time_dimensions')
+            ->where('start_date', '<', Carbon::now())
+            ->orderBy('start_date', 'desc')
+            ->get(['id', 'nama_periode', 'start_date', 'end_date']);
+
+        $code = $affiliator->referral_code;
+
+        return view('page.dashboard.affiliator', [
+            'periods' => $periods,
+            'landingUrl' => 'https://bio.jagotes.id/u/' . $code . '/cpns',
+            'biolinkUrl' => 'https://bio.jagotes.id/u/' . $code,
+            'name' => $affiliator->name,
+            'code' => $code,
+            'dataUrl' => $dataUrl,
+            'readOnly' => $readOnly,
+            'affiliators' => $readOnly
+                ? DB::table('affiliate_users')->where('role', 'affiliator')->where('is_show_to_admin', 1)
+                    ->whereNotNull('referral_code')->orderBy('name')->get(['name', 'referral_code'])
+                : collect(),
+        ]);
+    }
+
+    private function payload(Request $request, $affiliator)
+    {
         $request->validate([
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
         ]);
 
-        $code = auth()->user()->referral_code;
+        $code = $affiliator->referral_code;
         $start = Carbon::parse($request->start_date)->startOfDay();
         $end = Carbon::parse($request->end_date)->startOfDay()->addDay(); // eksklusif
 
@@ -74,12 +120,32 @@ class AffiliatorDashboardController extends Controller
             'current' => $current,
             'previous' => $previous,
             'funnel' => $this->funnel($code, $start, $end, $current),
-            'saldo' => [
-                'tersedia' => app(DataController::class)->getRemainingSaldo(),
-                'pending' => app(DataController::class)->getPendingSaldo(),
-            ],
+            'saldo' => $this->saldo($affiliator),
             'transaksi' => $this->recentTransactions($code),
         ]);
+    }
+
+    /**
+     * Saldo sama dengan DataController::getRemainingSaldo/getPendingSaldo untuk affiliator biasa:
+     * tersedia = komisi sejak 2024 sampai akhir bulan lalu dikurangi seluruh penarikan;
+     * pending = komisi bulan berjalan.
+     */
+    private function saldo($affiliator): array
+    {
+        $monthStart = Carbon::now()->startOfMonth();
+        $komisi = function (Carbon $from, Carbon $to) use ($affiliator) {
+            return (int) ceil(DB::table('affiliate_commissions')
+                ->where('source_id', $affiliator->referral_code)
+                ->where('paid_at', '>=', $from)->where('paid_at', '<', $to)
+                ->sum(DB::raw('revenue * commission_rate / 100')));
+        };
+
+        $withdrawn = (float) DB::table('affiliate_withdrawals')->where('affiliate_id', $affiliator->id)->sum('amount');
+
+        return [
+            'tersedia' => $komisi(Carbon::parse('2024-01-01'), $monthStart) - $withdrawn,
+            'pending' => $komisi($monthStart, $monthStart->copy()->addMonth()),
+        ];
     }
 
     /** Angka performa satu periode [start, end). */
