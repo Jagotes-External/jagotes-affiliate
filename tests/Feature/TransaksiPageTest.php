@@ -86,6 +86,8 @@ class TransaksiPageTest extends TestCase
         $this->assertSame(100000, $nov->viewData('summary')['total_komisi']);
         $this->assertSame('2026-12', $nov->viewData('nextMonth'));
         $nov->assertSee('Citra');
+        $nov->assertSee('<option value="2026-11" selected>', false);
+        $nov->assertDontSee('<option value="2026-12" selected>', false);
 
         foreach (['2027-03', 'abc', '2026-13', '2020-01'] as $bad) {
             $r = $this->actingAs($u)->get(route('transaksi', ['bulan' => $bad]))->assertOk();

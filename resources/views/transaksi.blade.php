@@ -19,7 +19,7 @@
                 @endif
                 <select name="bulan" class="form-select w-auto" onchange="this.form.submit()" aria-label="Pilih bulan">
                     @foreach($months as $value => $label)
-                        <option value="{{ $value }}" @selected($value === $selected)>{{ $label }}</option>
+                        <option value="{{ $value }}" {{ $value === $selected ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </select>
                 @if($nextMonth)
