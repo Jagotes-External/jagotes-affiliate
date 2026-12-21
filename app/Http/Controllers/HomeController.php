@@ -15,6 +15,11 @@ class HomeController extends Controller
     
     public function index(Request $request)
     {
+        // Affiliator (bukan partner/admin) memakai halaman dashboard baru; partner dan admin tetap overview lama.
+        if (!$request->ajax() && !in_array(auth()->user()->role, ['partner', 'admin'], true)) {
+            return app(AffiliatorDashboardController::class)->index();
+        }
+
         if($request->ajax()){
             $pendaftar = app('App\Http\Controllers\DataController')
                 ->getPendaftarCount($request->start, $request->end);

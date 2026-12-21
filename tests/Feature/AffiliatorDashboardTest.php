@@ -140,4 +140,18 @@ class AffiliatorDashboardTest extends TestCase
 
         \Carbon\Carbon::setTestNow();
     }
+
+    public function test_home_affiliator_memakai_halaman_dashboard_dan_admin_tetap_overview_lama()
+    {
+        DB::table('affiliate_time_dimensions')->insert(['nama_periode' => 'Desember 2026', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31']);
+
+        $this->actingAs($this->affiliator())->get(route('home'))
+            ->assertOk()
+            ->assertViewIs('page.dashboard.affiliator')
+            ->assertSee('bio.jagotes.id/u/RINA/cpns');
+
+        $this->actingAs($this->affiliator('admin'))->get(route('home'))
+            ->assertOk()
+            ->assertViewIs('page.overview.main');
+    }
 }
