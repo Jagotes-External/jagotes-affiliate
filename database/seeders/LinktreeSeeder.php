@@ -46,7 +46,7 @@ class LinktreeSeeder extends Seeder
                     [
                         'title'           => 'Free Tryout SKD CPNS',
                         'subtitle'        => 'Cek seberapa siap kamu jika SKD dilaksanakan hari ini',
-                        'url'             => 'https://portal-cpns.jagotes.id/simulasi-nasional',
+                        'url'             => 'https://portal-cpns.jagotes.id/tryout/gratis',
                         'thumbnail_url'   => null,
                         'icon_emoji'      => '🎯',
                         'open_in_new_tab' => true,
